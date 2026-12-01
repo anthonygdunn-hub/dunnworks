@@ -141,7 +141,8 @@ grant execute on function public.cgc_ical_key() to authenticated;
 -- customer's report at coastalgolfco.co.uk/mot/?t=<cgc_jobs.track>, where they tick the recommended work and approve it (cgc_jobs.mot_approved).
 -- mot = {v, hand, height, wrist, finger, glove, hcp, speed, miss, clubs:[{c,n,b,m,sh,fx,ls,lm,is,im,len,sw,bo,gr,gc}], notes:{<section>:text},
 --        summary, recs:[{n,p,q,k}], valid (date), done (bool: the report link only works once this is true)}
--- mot_approved = {at, name, items:[index into recs], total}; an empty items list means they said no for now.
+-- mot_approved = {at, name, items:[index into recs], total, alerted}; an empty items list means they said no for now. The report page then
+-- calls cgc-push (kind 'mot', with the track token) to alert Stuart's phone once (alerted = when it was sent).
 alter table public.cgc_jobs add column if not exists mot jsonb;
 alter table public.cgc_jobs add column if not exists mot_approved jsonb;
 do $$ begin
