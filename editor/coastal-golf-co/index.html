@@ -251,6 +251,34 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .hub em.badge{margin-left:auto;align-self:center;background:var(--bad);color:#fff}
 .hub button>div{flex:1}
 .bar1{height:8px;border-radius:4px;background:var(--gold);margin-top:4px}
+/* club MOT sheet: wide on a laptop, tables scroll sideways on a phone */
+body.wide main{max-width:1240px}
+.mhand{display:flex;gap:6px;margin:4px 0 2px}
+.mhand button{flex:0 1 170px;border:2px solid var(--line);background:#fff;border-radius:10px;padding:10px 8px;font-weight:800;font-size:14px;cursor:pointer;color:var(--body)}
+.mhand button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.mprof{display:grid;grid-template-columns:repeat(4,1fr);gap:0 12px}
+.mprof .w2{grid-column:span 2}
+@media(max-width:760px){.mprof{grid-template-columns:1fr 1fr}}
+.msec .pre{display:flex;gap:6px;flex-wrap:wrap}
+.mtw{overflow-x:auto;margin:10px -16px 0;padding:0 16px}
+.mt{border-collapse:collapse;width:100%;min-width:1080px;font-size:13.5px}
+.mt th{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--body);text-align:left;padding:4px 3px;border-bottom:2px solid var(--navy);white-space:nowrap}
+.mt th.sp{color:#8b93a6}
+.mt td{padding:4px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mt input,.mt select{width:100%;min-width:0;border:1px solid #cdbf9c;border-radius:7px;background:#fff;padding:7px 6px;font-size:14px}
+.mt input.sp{background:#f6f3ea;color:var(--body)}
+.mt input.warn{background:#fff3d6;border-color:#e0b552;font-weight:800}
+.mt input.bad{background:#fde4e2;border-color:var(--bad);color:var(--bad);font-weight:800}
+.mt select.g-worn{background:#fff3d6}.mt select.g-replace{background:#fde4e2;color:var(--bad);font-weight:800}
+.mt .x{border:0;background:none;color:var(--bad);font-size:22px;line-height:1;padding:2px 6px;cursor:pointer}
+.lnk{background:none;border:0;padding:0;margin-top:10px;color:var(--bronze);font-weight:800;text-decoration:underline;cursor:pointer;font-size:14px}
+.mfind{margin:0;padding:0;list-style:none}
+.mfind li{padding:7px 0 7px 26px;border-top:1px solid var(--line);position:relative;font-size:14.5px}
+.mfind li:first-child{border-top:0}
+.mfind li::before{content:"";position:absolute;left:4px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--green)}
+.mfind li.w::before{background:var(--gold)}.mfind li.b::before{background:var(--bad)}
+.mappr{background:#effbf3;border:1px solid #9fd8b0;border-radius:12px;padding:12px 14px;font-size:14.5px}
+.mappr.no{background:#ece4cf;border-color:var(--line)}
 </style>
 </head>
 <body>
@@ -464,10 +492,43 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   <label for="jnotes">Notes</label><textarea id="jnotes" style="min-height:90px" maxlength="2000"></textarea>
   <div class="row" style="margin-top:16px"><button class="btn gold" type="button" id="jsave">Save job</button><button class="btn bad sm" type="button" id="jdel" hidden>Delete job</button></div>
   <p class="help" id="jfrom"></p>
+  <div class="panel" id="jmotw" hidden><h2>Club MOT</h2><p class="help" id="jmots"></p><button class="btn gold sm" type="button" id="jmotgo" style="margin-top:10px">Start the MOT sheet</button></div>
   <div class="panel" id="jmsgs" hidden><h2>Send the customer a message</h2><p class="help">Opens WhatsApp with the message written for you. Check it, then press send.</p><div class="msgs" id="jmsgl"></div></div>
   <div class="panel" id="jphw" hidden><h2>Photos</h2><p class="help">A record of the clubs when you collect them. Only you can see these.</p>
     <div class="ph" id="jph"></div>
     <label class="btn line sm" style="margin-top:10px">+ Add photos<input id="jphin" type="file" accept="image/*" multiple hidden></label></div>
+</section>
+
+<section id="v-mot" hidden>
+  <div class="row" style="justify-content:space-between"><button class="btn line sm back" type="button" id="mback">‹ Back to the job</button><span class="st" id="mstate"></span></div>
+  <h1 style="font-size:30px;margin-top:10px">Club MOT</h1>
+  <p class="help" id="msub"></p>
+  <div class="panel"><h2>The player</h2>
+    <div class="mhand" id="mhand" role="group" aria-label="Plays"><button type="button" data-h="RH" aria-pressed="false">Right-handed</button><button type="button" data-h="LH" aria-pressed="false">Left-handed</button></div>
+    <div class="mprof">
+      <div><label for="mheight">Height</label><input id="mheight" data-p="height" type="text" maxlength="20" placeholder="e.g. 5ft 11"></div>
+      <div><label for="mwrist">Wrist to floor</label><input id="mwrist" data-p="wrist" type="text" maxlength="20" placeholder="inches"></div>
+      <div><label for="mfinger">Finger to floor</label><input id="mfinger" data-p="finger" type="text" maxlength="20" placeholder="inches"></div>
+      <div><label for="mglove">Glove size</label><input id="mglove" data-p="glove" type="text" maxlength="20" placeholder="e.g. ML"></div>
+      <div><label for="mhcp">Handicap</label><input id="mhcp" data-p="hcp" type="text" maxlength="10"></div>
+      <div><label for="mspeed">Driver swing speed <small>(if known)</small></label><input id="mspeed" data-p="speed" type="text" maxlength="20" placeholder="mph"></div>
+      <div class="w2"><label for="mmiss">Typical miss</label><input id="mmiss" data-p="miss" type="text" maxlength="120" placeholder="e.g. slice with the driver, pulls short irons"></div>
+    </div>
+  </div>
+  <div id="msecs"></div>
+  <div class="panel"><h2>What I found</h2><p class="help">Worked out from the measurements: lofts and lies 1° or more off spec, loft gaps and grips to replace.</p><ul class="mfind" id="mfind"></ul>
+    <label for="msum">Summary for the customer</label><textarea id="msum" style="min-height:120px" maxlength="3000" placeholder="In plain words: what you found and what you'd do about it."></textarea></div>
+  <div class="panel"><h2>Recommended work</h2><p class="help">The customer ticks what they want on their report and approves it online.</p>
+    <div id="mrecs"></div>
+    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><select id="mradd" style="flex:1;min-width:0"></select><input id="mraddq" type="text" inputmode="numeric" maxlength="2" value="1" aria-label="How many" style="width:64px;flex:none;text-align:center"></div>
+    <div class="row" style="margin-top:8px"><button class="btn line sm" type="button" id="mraddb">+ Add to the quote</button><button class="btn line sm" type="button" id="msug">Suggest from what I found</button></div>
+    <div id="mrtot"></div>
+    <div class="grid2"><div><label for="mvalid">Quote valid until</label><input id="mvalid" type="date"></div></div>
+  </div>
+  <div class="panel" id="mapw" hidden><h2>Customer's answer</h2><div id="map"></div></div>
+  <label class="chk"><input type="checkbox" id="mdone"><span>Finished: the customer can see the report<small>Until this is ticked, the report link says it isn't ready yet.</small></span></label>
+  <div class="row" style="margin-top:16px"><button class="btn gold" type="button" id="msave">Save MOT</button></div>
+  <div class="panel" id="msend" hidden><h2>Send the report</h2><p class="help">The report has your measurements, what you found and the priced work, ready to approve. They can save it as a PDF, and so can you for your files.</p><div class="msgs" id="msendl"></div></div>
 </section>
 
 <section id="v-today" hidden>
@@ -628,10 +689,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 var URL0 = 'https://acdpgarasgfhvupzsbxf.supabase.co', KEY = 'sb_publishable_OWTVpDyadL1lITnCp4gfAQ_EZxVHldY';
 var SITE = 'https://www.coastalgolfco.co.uk/', BUCKET = 'cgc-journal', AUTH = 'cgc-editor-auth';
 var $ = function(id){ return document.getElementById(id); };
-var VIEWS = ['gate','home','today','diary','more','takings','remind','stock','insights','settings','social','bookings','booking','jobs','job','customers','customer','website','list','edit','words','offers','sale'];
-var GROUP = { home: 'home', today: 'today', bookings: 'bookings', booking: 'bookings', jobs: 'jobs', job: 'jobs' };
+var VIEWS = ['gate','home','today','diary','more','takings','remind','stock','insights','settings','social','bookings','booking','jobs','job','customers','customer','website','list','edit','words','offers','sale','mot'];
+var GROUP = { home: 'home', today: 'today', bookings: 'bookings', booking: 'bookings', jobs: 'jobs', job: 'jobs', mot: 'jobs' };
 function show(v){ VIEWS.forEach(function(k){ $('v-' + k).hidden = k !== v; }); $('bar').hidden = v !== 'edit'; $('wbar').hidden = v !== 'words'; $('obar').hidden = v !== 'offers'; $('sbar').hidden = v !== 'sale'; $('out').hidden = v === 'gate'; $('nav').hidden = v === 'gate' || v === 'edit';
-  document.body.classList.toggle('hasnav', !$('nav').hidden);
+  document.body.classList.toggle('hasnav', !$('nav').hidden); document.body.classList.toggle('wide', v === 'mot');
   var g = GROUP[v] || 'more'; if ($('sheet')) $('sheet').hidden = true;
   [].forEach.call(document.querySelectorAll('#nav button'), function(b){ if (b.getAttribute('data-v') === g) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); window.scrollTo(0, 0); }
 function toast(t, bad){ var e = $('toast'); e.textContent = t; e.style.background = bad ? 'var(--bad)' : 'var(--navy)'; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function(){ e.hidden = true; }, 3500); }
@@ -933,6 +994,7 @@ function go(to, quiet){
   if (v === 'booking') return loadBooking(id);
   if (v === 'jobs') return loadJobs(to.split(':')[1] || null);
   if (v === 'job') return loadJob(id);
+  if (v === 'mot') return loadMot(id);
   if (v === 'today') return loadToday(to.split(':')[1] || null);
   if (v === 'diary') return loadDiary();
   if (v === 'more') { show('more'); return; }
@@ -1298,13 +1360,13 @@ function fillCus(sel){ $('jc').innerHTML = '<option value="">Choose a customer�
 function loadJob(id, forCustomer){
   show('job'); JCUR = null; ADIRTY = false;
   return Promise.all([loadCusList(), saleNow(), settings()]).then(function(){
-    if (!id || id === 'new') { JSTAT = 'booked'; drawSteps(); fillCus(forCustomer || ''); ['js','jn','jg','jco','jro','jp','jnotes','jpm'].forEach(function(k){ $(k).value = ''; }); $('jpaid').checked = false; $('jpmw').hidden = true; $('jbh').textContent = 'New job'; $('jdel').hidden = true; $('jfrom').textContent = ''; JL = []; drawLines(); drawMsgs(); drawPhotos(); profileNote(forCustomer || ''); return; }
+    if (!id || id === 'new') { JSTAT = 'booked'; drawSteps(); fillCus(forCustomer || ''); ['js','jn','jg','jco','jro','jp','jnotes','jpm'].forEach(function(k){ $(k).value = ''; }); $('jpaid').checked = false; $('jpmw').hidden = true; $('jbh').textContent = 'New job'; $('jdel').hidden = true; $('jfrom').textContent = ''; JL = []; drawLines(); drawMsgs(); drawPhotos(); drawJmot(); profileNote(forCustomer || ''); return; }
     return api('/rest/v1/cgc_jobs?id=eq.' + encodeURIComponent(id) + '&select=*').then(function(r){
       var j = JCUR = r && r[0]; if (!j) { toast('Job not found', true); return go('jobs', true); }
       JSTAT = j.status; drawSteps(); fillCus(j.customer_id);
       $('js').value = j.service || ''; $('jn').value = j.clubs == null ? '' : j.clubs; $('jg').value = j.grip || ''; $('jco').value = j.collect_on || ''; $('jro').value = j.return_on || '';
       $('jp').value = j.price == null ? '' : (+j.price % 1 ? (+j.price).toFixed(2) : +j.price); $('jpaid').checked = !!j.paid; $('jnotes').value = j.notes || '';
-      $('jpm').value = j.pay_method || ''; $('jpmw').hidden = !j.paid; JL = (j.lines || []).map(function(l){ return Object.assign({}, l); }); drawLines(); drawMsgs(); drawPhotos(); profileNote(j.customer_id);
+      $('jpm').value = j.pay_method || ''; $('jpmw').hidden = !j.paid; JL = (j.lines || []).map(function(l){ return Object.assign({}, l); }); drawLines(); drawMsgs(); drawPhotos(); drawJmot(); profileNote(j.customer_id);
       $('jbh').textContent = cusName(j.customer_id); $('jdel').hidden = false;
       $('jfrom').innerHTML = j.booking_id ? 'Made from a <a href="#booking/' + j.booking_id + '" style="font-weight:800">website booking</a>.' : '';
     });
@@ -1878,6 +1940,177 @@ try {
   if (hm) { localStorage.setItem('cgc-offers-import', decodeURIComponent(hm[1])); localStorage.setItem('cgc-editor-tab', 'offers'); history.replaceState(null, '', location.pathname + location.search); }
   else if (/^#(offers|sale)$/.test(location.hash) && !store.get()) { localStorage.setItem('cgc-editor-tab', location.hash.slice(1)); }
 } catch(e){}
+/* ================= club MOT: the sheet lives in cgc_jobs.mot, the customer's report is /mot/?t=<cgc_jobs.track> ================= */
+/* the checks (motCheck) are the same as in the coastal-golf-co-source site/static/mot/index.html report: change both together */
+var MOTURL = 'https://www.coastalgolfco.co.uk/mot/?t=';
+var MOT = null, MJ = null;
+var MSECT = [['wood', 'Driver and woods'], ['hybrid', 'Hybrids'], ['iron', 'Irons'], ['wedge', 'Wedges'], ['putter', 'Putter']];
+var MCOLS = [['n', 'Club', 64], ['b', 'Brand', 96], ['m', 'Model', 116], ['sh', 'Shaft', 116], ['fx', 'Flex', 54], ['ls', 'Spec loft', 56, 'sp'], ['lm', 'Loft', 56], ['is', 'Spec lie', 56, 'sp'], ['im', 'Lie', 56], ['len', 'Length', 60], ['sw', 'Swing wt', 58], ['gr', 'Grip', 120], ['gc', 'Grip state', 96]];
+var MBOUNCE = ['bo', 'Bounce', 54];
+var MGC = [['', '–'], ['good', 'Good'], ['worn', 'Worn'], ['replace', 'Replace']];
+function motBlank(){ return { v: 1, hand: '', height: '', wrist: '', finger: '', glove: '', hcp: '', speed: '', miss: '', clubs: [], notes: {}, summary: '', recs: [], valid: addDays(today(), 30), done: false }; }
+function motNum(v){ var x = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return isNaN(x) ? null : x; }
+function motName(c){ var n = String(c.n || '').trim(); if (!n) return ({ wood: 'Wood', hybrid: 'Hybrid', iron: 'Iron', wedge: 'Wedge', putter: 'Putter' })[c.c] || 'Club'; return c.c === 'iron' && /^\d$/.test(n) ? n + ' iron' : n; }
+function motDiff(c, a, b){ var x = motNum(c[a]), y = motNum(c[b]); return x == null || y == null ? null : Math.round((y - x) * 10) / 10; }
+function motFlag(d){ return d == null ? '' : Math.abs(d) >= 2 ? 'bad' : Math.abs(d) >= 1 ? 'warn' : ''; }
+function motCheck(m){
+  var cl = m.clubs || [], out = [], off = 0;
+  cl.forEach(function(c){
+    var dl = motDiff(c, 'ls', 'lm'), di = motDiff(c, 'is', 'im'), bits = [];
+    if (dl != null && Math.abs(dl) >= 1) bits.push('loft ' + Math.abs(dl) + '° ' + (dl < 0 ? 'strong' : 'weak'));
+    if (di != null && Math.abs(di) >= 1) bits.push('lie ' + Math.abs(di) + '° ' + (di > 0 ? 'upright' : 'flat'));
+    if (bits.length) { off++; out.push({ t: motName(c) + ': ' + bits.join(', '), k: Math.max(Math.abs(dl || 0), Math.abs(di || 0)) >= 2 ? 'b' : 'w' }); }
+  });
+  var L = cl.filter(function(c){ return c.c !== 'putter'; }).map(function(c){ var l = motNum(c.lm); return { n: motName(c), l: l != null ? l : motNum(c.ls) }; })
+    .filter(function(x){ return x.l != null; }).sort(function(a, z){ return a.l - z.l; });
+  for (var i = 0; i + 1 < L.length; i++) { var g = Math.round((L[i + 1].l - L[i].l) * 10) / 10;
+    if (g < 2) out.push({ t: L[i].n + ' and ' + L[i + 1].n + ' are only ' + g + '° apart, so they will go about the same distance', k: 'w' });
+    else if (g > 6) out.push({ t: g + '° gap between ' + L[i].n + ' and ' + L[i + 1].n + ', so there will be a big distance gap', k: 'w' }); }
+  var gr = cl.filter(function(c){ return c.gc === 'replace'; }).length, gw = cl.filter(function(c){ return c.gc === 'worn'; }).length;
+  if (gr) out.push({ t: gr + ' grip' + (gr > 1 ? 's' : '') + ' need replacing', k: 'b' });
+  if (gw) out.push({ t: gw + ' grip' + (gw > 1 ? 's are' : ' is') + ' getting worn', k: 'w' });
+  if (cl.length > 14) out.push({ t: cl.length + ' clubs in the bag: the rules allow 14 in a competition', k: 'b' });
+  if (cl.length && !out.length) out.push({ t: 'Everything measured is within 1° of spec, with even loft gaps', k: '' });
+  return { list: out, off: off, grips: gr };
+}
+
+function loadMot(id){
+  show('mot'); document.body.classList.add('wide'); MOT = null; MJ = null; ADIRTY = false;
+  return Promise.all([loadCusList(), settings()]).then(function(){
+    return api('/rest/v1/cgc_jobs?id=eq.' + encodeURIComponent(id) + '&select=*');
+  }).then(function(r){
+    var j = MJ = r && r[0]; if (!j) { toast('Job not found', true); return go('jobs', true); }
+    MOT = Object.assign(motBlank(), j.mot || {}); MOT.notes = MOT.notes || {};
+    $('msub').textContent = [cusName(j.customer_id), j.collect_on ? ukDate(j.collect_on, true) : ''].filter(Boolean).join(' · ');
+    drawMot();
+  }).catch(function(e){ toast(e.message, true); });
+}
+function drawMot(){
+  var m = MOT;
+  [].forEach.call(document.querySelectorAll('#mhand button'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-h') === m.hand)); });
+  [].forEach.call(document.querySelectorAll('#v-mot [data-p]'), function(el){ el.value = m[el.getAttribute('data-p')] || ''; });
+  $('msum').value = m.summary || ''; $('mvalid').value = m.valid || ''; $('mdone').checked = !!m.done;
+  drawMsecs(); drawMfind(); drawMrecs(); drawMapprove(); drawMsend();
+}
+function mcell(c, i, col){
+  var f = col[0], v = c[f] == null ? '' : c[f];
+  if (f === 'gc') return '<select data-i="' + i + '" data-f="gc" class="' + (v ? 'g-' + v : '') + '">' + MGC.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  var cls = col[3] || '';
+  if (f === 'lm') cls = motFlag(motDiff(c, 'ls', 'lm')); if (f === 'im') cls = motFlag(motDiff(c, 'is', 'im'));
+  var num = /^(ls|lm|is|im|len|bo)$/.test(f);
+  return '<input type="text" data-i="' + i + '" data-f="' + f + '" value="' + esc(v) + '" class="' + cls + '"' + (num ? ' inputmode="decimal"' : '') + ' maxlength="' + (f === 'gr' || f === 'sh' || f === 'm' ? 60 : 20) + '" aria-label="' + esc(motName(c) + ' ' + col[1]) + '">';
+}
+function mcols(s){ var c = MCOLS.slice(); if (s === 'wedge') c.splice(9, 0, MBOUNCE); if (s === 'putter') c = c.filter(function(x){ return !/^(sh|fx|sw)$/.test(x[0]); }); return c; }
+function drawMsecs(){
+  $('msecs').innerHTML = MSECT.map(function(s){
+    var rows = MOT.clubs.map(function(c, i){ return [c, i]; }).filter(function(x){ return x[0].c === s[0]; }), cols = mcols(s[0]);
+    var pre = s[0] === 'wood' ? '<button class="btn line sm" type="button" data-add="wood:Driver">+ Driver</button><button class="btn line sm" type="button" data-add="wood:3 wood">+ Fairway wood</button>'
+      : s[0] === 'hybrid' ? '<button class="btn line sm" type="button" data-add="hybrid:">+ Hybrid</button>'
+      : s[0] === 'iron' ? '<button class="btn line sm" type="button" data-add="set">+ Set 4 to PW</button><button class="btn line sm" type="button" data-add="iron:">+ Iron</button>'
+      : s[0] === 'wedge' ? '<button class="btn line sm" type="button" data-add="wedge:">+ Wedge</button>'
+      : (rows.length ? '' : '<button class="btn line sm" type="button" data-add="putter:Putter">+ Putter</button>');
+    return '<div class="panel msec"><div class="row" style="justify-content:space-between"><h2 style="margin:0">' + s[1] + '</h2><div class="pre">' + pre + '</div></div>' +
+      (rows.length ? '<div class="mtw"><table class="mt"><colgroup>' + cols.map(function(c){ return '<col style="width:' + c[2] + 'px">'; }).join('') + '<col style="width:30px"></colgroup><thead><tr>' + cols.map(function(c){ return '<th class="' + (c[3] || '') + '">' + c[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+        rows.map(function(x){ return '<tr>' + cols.map(function(col){ return '<td>' + mcell(x[0], x[1], col) + '</td>'; }).join('') + '<td><button class="x" type="button" data-del="' + x[1] + '" aria-label="Remove ' + esc(motName(x[0])) + '">×</button></td></tr>'; }).join('') +
+        '</tbody></table></div>' + (rows.length > 1 ? '<button class="lnk" type="button" data-fill="' + s[0] + '">Copy the first row\'s brand, model, shaft, flex and grip down</button>' : '') : '<p class="help">None added.</p>') +
+      '<label>Notes</label><input type="text" data-sn="' + s[0] + '" maxlength="300" value="' + esc(MOT.notes[s[0]] || '') + '">' + '</div>';
+  }).join('');
+}
+function drawMfind(){ var r = motCheck(MOT); $('mfind').innerHTML = r.list.length ? r.list.map(function(x){ return '<li class="' + x.k + '">' + esc(x.t) + '</li>'; }).join('') : '<li>Add the clubs and their measurements above.</li>'; }
+function drawMrecs(){
+  var R = MOT.recs, tot = 0;
+  $('mrecs').innerHTML = R.length ? R.map(function(l, i){ tot += (+l.q || 0) * (+l.p || 0); return '<div class="ln" data-r="' + i + '"><div class="n">' + esc(l.n) + '</div><input class="q" data-f="q" type="text" inputmode="numeric" value="' + esc(l.q) + '" aria-label="How many"><input data-f="p" type="text" inputmode="decimal" value="' + esc(l.p) + '" aria-label="Price each"><button type="button" aria-label="Remove">×</button></div>'; }).join('') : '<p class="help">Nothing added yet.</p>';
+  $('mrtot').innerHTML = R.length ? '<div class="sum"><div class="tt"><span>Quote total</span><span>' + money(tot) + '</span></div></div>' : '';
+}
+function drawMapprove(){
+  var a = MJ && MJ.mot_approved; $('mapw').hidden = !a; $('mstate').className = 'st'; $('mstate').textContent = '';
+  if (MJ && MOT.done) { $('mstate').className = 'st s-ready'; $('mstate').textContent = 'Report ready'; }
+  if (!a) return;
+  var items = (a.items || []).map(function(i){ return MOT.recs[i]; }).filter(Boolean);
+  $('mstate').className = 'st ' + (items.length ? 's-booked' : 's-returned'); $('mstate').textContent = items.length ? 'Approved' : 'Declined';
+  $('map').innerHTML = items.length
+    ? '<div class="mappr"><b>Approved by ' + esc(a.name) + '</b>, ' + ukDate(String(a.at).slice(0, 10), true) + '<ul style="margin:8px 0 0;padding-left:20px">' + items.map(function(l){ return '<li>' + (+l.q > 1 ? l.q + ' × ' : '') + esc(l.n) + ': ' + money((+l.q || 0) * (+l.p || 0)) + '</li>'; }).join('') + '</ul><p style="margin:8px 0 0;font-weight:800">Total approved: ' + money(a.total) + '</p></div>' +
+      '<button class="btn gold sm" type="button" id="mapply" style="margin-top:10px">Add the approved work to the job\'s price</button>' + (MOT.recs.length > items.length ? '<p class="help">They left out ' + (MOT.recs.length - items.length) + ' item' + (MOT.recs.length - items.length > 1 ? 's' : '') + '.</p>' : '')
+    : '<div class="mappr no"><b>' + esc(a.name) + ' said no to the work for now</b>, ' + ukDate(String(a.at).slice(0, 10), true) + '.</div>';
+}
+function drawMsend(){
+  var j = MJ, c = j && cusOf(j.customer_id); $('msend').hidden = !(j && j.mot && j.mot.done && j.track); if ($('msend').hidden) return;
+  var u = MOTURL + j.track, t = 'Hi ' + first(c && c.name) + ', it\'s Stuart at Coastal Golf Co. Your Club MOT report is ready: ' + u + '\n\nIt shows what I found in your bag and the work I\'d recommend, with prices. Tick what you\'d like done and press Approve on the page, or just reply here with any questions.';
+  $('msendl').innerHTML = (c && c.phone ? '<a class="now" href="' + waText(c.phone, t) + '" target="_blank" rel="noopener"><span>Send on WhatsApp<small>' + esc(t.split('\n')[0].slice(0, 70)) + '…</small></span><span aria-hidden="true">›</span></a>' : '') +
+    (c && c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Your Club MOT report from Coastal Golf Co') + '&body=' + encodeURIComponent(t + '\n\nThanks,\nStuart\nCoastal Golf Co · 07792 554989') + '"><span>Send by email<small>To ' + esc(c.email) + '</small></span><span aria-hidden="true">›</span></a>' : '') +
+    '<a href="' + u + '" target="_blank" rel="noopener"><span>Open the report<small>Save it as a PDF from there for your files</small></span><span aria-hidden="true">›</span></a>' +
+    (!(c && (c.phone || c.email)) ? '<p class="help">Add a phone number or email to ' + esc(c ? c.name : 'the customer') + ' to send it.</p>' : '');
+}
+var mft; function mfindSoon(){ clearTimeout(mft); mft = setTimeout(drawMfind, 400); }
+$('mhand').addEventListener('click', function(e){ var b = e.target.closest('button[data-h]'); if (!b || !MOT) return; MOT.hand = MOT.hand === b.getAttribute('data-h') ? '' : b.getAttribute('data-h'); adirty(); drawMot(); });
+$('v-mot').addEventListener('input', function(e){
+  if (!MOT) return; var el = e.target, p = el.getAttribute('data-p'), sn = el.getAttribute('data-sn');
+  if (p) { MOT[p] = el.value; adirty(); return; }
+  if (sn) { MOT.notes[sn] = el.value; adirty(); return; }
+  if (el.id === 'msum') { MOT.summary = el.value; adirty(); return; }
+  if (el.id === 'mvalid') { MOT.valid = el.value; adirty(); return; }
+  var i = el.getAttribute('data-i'), f = el.getAttribute('data-f');
+  if (i != null && f) { var c = MOT.clubs[+i]; c[f] = el.value; adirty();
+    if (f === 'gc') el.className = el.value ? 'g-' + el.value : '';
+    if (/^(ls|lm)$/.test(f)) { var lm = el.closest('tr').querySelector('[data-f="lm"]'); lm.className = motFlag(motDiff(c, 'ls', 'lm')); }
+    if (/^(is|im)$/.test(f)) { var im = el.closest('tr').querySelector('[data-f="im"]'); im.className = motFlag(motDiff(c, 'is', 'im')); }
+    mfindSoon(); return; }
+  var r = el.closest('#mrecs .ln');
+  if (r) { var l = MOT.recs[+r.getAttribute('data-r')], rf = el.getAttribute('data-f'); l[rf] = rf === 'q' ? Math.max(0, Math.min(30, parseInt(el.value, 10) || 0)) : parseFloat(el.value.replace(/[£,\s]/g, '')) || 0; adirty();
+    var tot = MOT.recs.reduce(function(a, x){ return a + (+x.q || 0) * (+x.p || 0); }, 0); $('mrtot').querySelector('.tt span:last-child').textContent = money(tot); }
+});
+$('v-mot').addEventListener('change', function(e){ if (e.target.getAttribute('data-f') === 'gc') mfindSoon(); if (e.target.id === 'mdone') { MOT.done = e.target.checked; adirty(); } });
+$('msecs').addEventListener('click', function(e){
+  var a = e.target.closest('[data-add]'), d = e.target.closest('[data-del]'), f = e.target.closest('[data-fill]');
+  if (a) { var k = a.getAttribute('data-add');
+    if (k === 'set') ['4', '5', '6', '7', '8', '9', 'PW'].forEach(function(n){ MOT.clubs.push({ c: 'iron', n: n }); });
+    else { var p = k.split(':'); MOT.clubs.push({ c: p[0], n: p[1] }); }
+    adirty(); drawMsecs(); drawMfind(); return; }
+  if (d) { var c = MOT.clubs[+d.getAttribute('data-del')]; if ((c.b || c.m || c.lm || c.im) && !confirm('Remove ' + motName(c) + '?')) return; MOT.clubs.splice(+d.getAttribute('data-del'), 1); adirty(); drawMsecs(); drawMfind(); return; }
+  if (f) { var s = f.getAttribute('data-fill'), rows = MOT.clubs.filter(function(c){ return c.c === s; }), top = rows[0];
+    rows.slice(1).forEach(function(c){ ['b', 'm', 'sh', 'fx', 'gr'].forEach(function(k){ if (!c[k] && top[k]) c[k] = top[k]; }); }); adirty(); drawMsecs(); toast('Copied down to the empty boxes'); }
+});
+$('mrecs').addEventListener('click', function(e){ if (e.target.tagName !== 'BUTTON') return; MOT.recs.splice(+e.target.closest('.ln').getAttribute('data-r'), 1); adirty(); drawMrecs(); });
+$('mraddb').addEventListener('click', function(){
+  var k = $('mradd').value, q = Math.max(1, Math.min(30, parseInt($('mraddq').value, 10) || 1));
+  if (!k) return toast('Choose a grip or service first', true);
+  if (k === 'custom') { var n = prompt('What is it?'); if (!n || !n.trim()) return; var p = parseFloat(String(prompt('Price each, in pounds') || '').replace(/[£,\s]/g, '')); if (isNaN(p)) return toast('Price should be a number', true); MOT.recs.push({ n: n.trim().slice(0, 80), p: p, q: q, k: 'custom' }); }
+  else { var it = ITEMS[k]; MOT.recs.push({ n: it.n, p: it.p, q: q, k: it.k }); }
+  $('mradd').value = ''; $('mraddq').value = '1'; adirty(); drawMrecs();
+});
+$('msug').addEventListener('click', function(){
+  var r = motCheck(MOT), added = [];
+  if (r.off && !MOT.recs.some(function(l){ return /loft and lie/i.test(l.n); })) { var it = ITEMS['x:Loft and lie, per club']; MOT.recs.push({ n: it.n, p: it.p, q: r.off, k: it.k }); added.push('loft and lie on ' + r.off + ' club' + (r.off > 1 ? 's' : '')); }
+  if (r.grips) added.push('choose the grip for the ' + r.grips + ' to replace from the list');
+  drawMrecs(); if (added.length) adirty();
+  toast(added.length ? 'Added ' + added[0] + (added[1] ? '. Now ' + added[1] : '') : 'Nothing to suggest from the measurements');
+});
+$('mback').addEventListener('click', function(){ go(MJ ? 'job/' + MJ.id : 'jobs'); });
+$('msave').addEventListener('click', function(){
+  if (!MJ || !MOT) return; var btn = this; btn.disabled = true;
+  if (MOT.done && !MOT.clubs.length) { btn.disabled = false; return toast('Add the clubs before marking it finished', true); }
+  var row = { mot: MOT }; if (!MJ.service) row.service = 'Club MOT';
+  api('/rest/v1/cgc_jobs?id=eq.' + MJ.id, { method: 'PATCH', json: row, headers: { Prefer: 'return=representation' } })
+    .then(function(r){ ADIRTY = false; MJ = r[0]; toast(MOT.done ? 'MOT saved. The report is ready to send' : 'MOT saved'); drawMapprove(); drawMsend(); })
+    .catch(function(e){ toast(e.message, true); }).then(function(){ btn.disabled = false; });
+});
+$('map').addEventListener('click', function(e){
+  if (e.target.id !== 'mapply' || !MJ || !MJ.mot_approved) return;
+  var items = (MJ.mot_approved.items || []).map(function(i){ return MOT.recs[i]; }).filter(Boolean);
+  var lines = (MJ.lines || []).concat(items.map(function(l){ return { n: l.n, p: +l.p || 0, q: +l.q || 1, k: l.k || 'custom' }; }));
+  api('/rest/v1/cgc_jobs?id=eq.' + MJ.id, { method: 'PATCH', json: { lines: lines }, headers: { Prefer: 'return=minimal' } })
+    .then(function(){ toast('Added to the job. Check the total, then press Use this price'); go('job/' + MJ.id, true); }).catch(function(err){ toast(err.message, true); });
+});
+$('jmotgo').addEventListener('click', function(){ if (JCUR) go('mot/' + JCUR.id); });
+function drawJmot(){
+  var j = JCUR; $('jmotw').hidden = !j; if (!j) return;
+  var m = j.mot, a = j.mot_approved, n = m && m.clubs ? m.clubs.length : 0;
+  $('jmots').textContent = !m ? 'Measure every club, note what you find and price up the work. The customer gets a branded report to approve.'
+    : a ? ((a.items || []).length ? 'Approved by ' + a.name + ': ' + money(a.total) + '.' : a.name + ' said no to the work for now.')
+    : m.done ? 'Report ready (' + n + ' clubs). Send it from the MOT sheet.' : 'Started: ' + n + ' club' + (n === 1 ? '' : 's') + ' so far.';
+  $('jmotgo').textContent = m ? 'Open the MOT sheet' : 'Start the MOT sheet';
+}
+(function(){ var o = $('jadd').innerHTML; $('mradd').innerHTML = o; })();
 function firstView(){
   var tab = null; try { tab = localStorage.getItem('cgc-editor-tab'); localStorage.removeItem('cgc-editor-tab'); var ij = localStorage.getItem('cgc-offers-import'); localStorage.removeItem('cgc-offers-import'); if (ij) OIMP = JSON.parse(ij); } catch(e){}
   if (tab === 'offers') return loadOffers(OIMP); if (tab === 'sale') return loadSale();

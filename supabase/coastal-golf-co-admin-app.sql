@@ -136,3 +136,41 @@ grant execute on function public.cgc_ical_key() to authenticated;
 -- Added 15 Nov 2026 (migration cgc_social): social media results. cgc_bookings.src (where the booking came from, worked out in cgc-booking
 -- from the visitor's page views), cgc_social_cache (service role only), cgc_set_buffer_key(k) (editor pastes the Buffer API key; stored in
 -- cgc_private as 'buffer_key') and cgc_social_site(days) (visits and bookings from social networks). Buffer results come from the cgc-social function.
+
+-- Added 1 Dec 2026 (migration cgc_club_mot): Club MOT sheet on a job (cgc_jobs.mot, filled in on the MOT screen of the app) and the
+-- customer's report at coastalgolfco.co.uk/mot/?t=<cgc_jobs.track>, where they tick the recommended work and approve it (cgc_jobs.mot_approved).
+-- mot = {v, hand, height, wrist, finger, glove, hcp, speed, miss, clubs:[{c,n,b,m,sh,fx,ls,lm,is,im,len,sw,bo,gr,gc}], notes:{<section>:text},
+--        summary, recs:[{n,p,q,k}], valid (date), done (bool: the report link only works once this is true)}
+-- mot_approved = {at, name, items:[index into recs], total}; an empty items list means they said no for now.
+alter table public.cgc_jobs add column if not exists mot jsonb;
+alter table public.cgc_jobs add column if not exists mot_approved jsonb;
+do $$ begin
+  alter table public.cgc_jobs add constraint cgc_jobs_mot_size check (mot is null or pg_column_size(mot) <= 100000);
+exception when duplicate_object then null; end $$;
+create or replace function public.cgc_mot(t text) returns json language sql stable security definer set search_path = public as $$
+  select json_build_object('name', c.name, 'mot', j.mot, 'approved', j.mot_approved, 'collect_on', j.collect_on, 'updated_at', j.updated_at)
+  from cgc_jobs j left join cgc_customers c on c.id = j.customer_id
+  where t is not null and length(t) >= 20 and j.track = t and j.mot is not null and coalesce(j.mot->>'done', 'false') = 'true' $$;
+revoke all on function public.cgc_mot(text) from public;
+grant execute on function public.cgc_mot(text) to anon, authenticated;
+create or replace function public.cgc_mot_approve(t text, items integer[], who text) returns json language plpgsql volatile security definer set search_path = public as $$
+declare j public.cgc_jobs; recs jsonb; tot numeric := 0; i integer; picked integer[];
+begin
+  if t is null or length(t) < 20 then raise exception 'not found'; end if;
+  select * into j from cgc_jobs where track = t for update;
+  if not found or j.mot is null or coalesce(j.mot->>'done', 'false') <> 'true' then raise exception 'not found'; end if;
+  if j.mot_approved is not null then raise exception 'already answered'; end if;
+  who := btrim(coalesce(who, ''));
+  if length(who) < 2 or length(who) > 80 then raise exception 'please type your name'; end if;
+  if nullif(j.mot->>'valid', '') is not null and (j.mot->>'valid')::date < current_date then raise exception 'this quote has run out'; end if;
+  recs := coalesce(j.mot->'recs', '[]'::jsonb);
+  picked := coalesce((select array_agg(distinct x order by x) from unnest(coalesce(items, '{}'::integer[])) x), '{}'::integer[]);
+  foreach i in array picked loop
+    if i < 0 or i >= jsonb_array_length(recs) then raise exception 'bad item'; end if;
+    tot := tot + coalesce(nullif(recs->i->>'q', '')::numeric, 1) * coalesce(nullif(recs->i->>'p', '')::numeric, 0);
+  end loop;
+  update cgc_jobs set mot_approved = jsonb_build_object('at', now(), 'name', who, 'items', to_jsonb(picked), 'total', tot) where id = j.id;
+  return json_build_object('ok', true, 'total', tot, 'items', to_jsonb(picked));
+end $$;
+revoke all on function public.cgc_mot_approve(text, integer[], text) from public;
+grant execute on function public.cgc_mot_approve(text, integer[], text) to anon, authenticated;
