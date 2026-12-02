@@ -1967,7 +1967,7 @@ function motCheck(m){
     if (g < 2) out.push({ t: L[i].n + ' and ' + L[i + 1].n + ' are only ' + g + '° apart, so they will go about the same distance', k: 'w' });
     else if (g > 6) out.push({ t: g + '° gap between ' + L[i].n + ' and ' + L[i + 1].n + ', so there will be a big distance gap', k: 'w' }); }
   var gr = cl.filter(function(c){ return c.gc === 'replace'; }).length, gw = cl.filter(function(c){ return c.gc === 'worn'; }).length;
-  if (gr) out.push({ t: gr + ' grip' + (gr > 1 ? 's' : '') + ' need replacing', k: 'b' });
+  if (gr) out.push({ t: gr + ' grip' + (gr > 1 ? 's need' : ' needs') + ' replacing', k: 'b' });
   if (gw) out.push({ t: gw + ' grip' + (gw > 1 ? 's are' : ' is') + ' getting worn', k: 'w' });
   if (cl.length > 14) out.push({ t: cl.length + ' clubs in the bag: the rules allow 14 in a competition', k: 'b' });
   if (cl.length && !out.length) out.push({ t: 'Everything measured is within 1° of spec, with even loft gaps', k: '' });
