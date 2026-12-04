@@ -255,24 +255,6 @@
      "where": [
       "Price list"
      ]
-    },
-    {
-     "key": "price.club-mot.fee-refunded-in-full-on-work-over-100.label",
-     "label": "What it is",
-     "kind": "text",
-     "default": "Fee refunded in full on work over £100",
-     "where": [
-      "Price list"
-     ]
-    },
-    {
-     "key": "price.club-mot.fee-refunded-in-full-on-work-over-100.price",
-     "label": "Price",
-     "kind": "text",
-     "default": "included",
-     "where": [
-      "Price list"
-     ]
     }
    ]
   },
@@ -786,7 +768,7 @@
      "key": "faq.does-the-mot-include-repairs.a",
      "label": "Answer",
      "kind": "long",
-     "default": "The MOT covers the inspection and written report. Any work is quoted separately, and the £30 MOT fee is refunded in full if you go ahead with work over £100.",
+     "default": "The MOT covers the inspection and written report. Any work is quoted separately, so you decide what, if anything, gets done.",
      "where": [
       "Club MOT page"
      ]
@@ -1440,7 +1422,7 @@
      "key": "faq.what-s-in-a-club-mot.a",
      "label": "Answer",
      "kind": "long",
-     "default": "Every club checked: grips, loft and lie, shafts, heads, ferrules, lengths and grooves. You get a written report in plain English and a quote for anything we recommend. The £30 fee is refunded in full if you go ahead with work over £100.",
+     "default": "Every club checked: grips, loft and lie, shafts, heads, ferrules, lengths and grooves. You get a written report in plain English and a quote for anything we recommend.",
      "where": [
       "FAQs page"
      ]
