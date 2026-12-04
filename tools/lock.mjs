@@ -72,7 +72,7 @@ const page = `<!doctype html>
   p{margin:0 0 22px;color:var(--txt2);font-size:.92rem}
   label{display:block;font-size:.8rem;font-weight:600;margin-bottom:8px}
   .row{display:flex;gap:8px}
-  input{flex:1;min-width:0;padding:12px 14px;font:inherit;font-size:.95rem;color:var(--txt);
+  input{flex:1;min-width:0;padding:12px 14px;font:inherit;font-size:16px;color:var(--txt);
     background:var(--ink3);border:1px solid var(--line2);border-radius:5px}
   input:focus{outline:0;border-color:var(--v2);box-shadow:0 0 0 3px rgba(112,0,255,.22)}
   button{padding:12px 22px;font:inherit;font-size:.92rem;font-weight:600;color:#fff;background:var(--v);
