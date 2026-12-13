@@ -3,8 +3,8 @@
 //   'subscribe' / 'unsubscribe' / 'prefs' (user): this phone's push subscription and which alerts it gets.
 //   'test'  (user): a test alert to your own phones.
 //   'check' (user): after saving a spend, alert if a budget has just passed 80% or 100% this month.
-//   'daily' (cron, fam-money-daily): posts due repeats for everyone, tells each person what was paid
-//           today and what's due tomorrow, then runs the budget check for everyone with a budget.
+//   'daily' (cron, fam-money-daily): posts due repeats for everyone, then reminds each person per repeat:
+//           remind_on 'day' = on the day it's added, 'before' = the day before, 'none' = no alert; then runs the budget check for everyone with a budget.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
 
@@ -69,14 +69,14 @@ Deno.serve(async (req) => {
     const today = londonDate(), tomorrow = londonDate(new Date(Date.now() + 864e5));
     const per = new Map<string, { paid: string[]; due: string[] }>();
     const bucket = (o: string) => { if (!per.has(o)) per.set(o, { paid: [], due: [] }); return per.get(o)!; };
-    for (const p of (posted || []) as { owner: string; note: string; amount: number; kind: string; on_date: string }[]) {
-      if (p.on_date === today) bucket(p.owner).paid.push(`${p.note} ${p.kind === "income" ? "+" : ""}${gbp(p.amount)}`);
+    for (const p of (posted || []) as { owner: string; note: string; amount: number; kind: string; on_date: string; remind_on: string }[]) {
+      if (p.on_date === today && p.remind_on === "day") bucket(p.owner).paid.push(`${p.note} ${p.kind === "income" ? "+" : ""}${gbp(p.amount)}`);
     }
-    const { data: due } = await admin.from("fam_money_recurring").select("owner,note,amount,kind").eq("active", true).eq("remind", true).eq("next_on", tomorrow);
+    const { data: due } = await admin.from("fam_money_recurring").select("owner,note,amount,kind").eq("active", true).eq("remind_on", "before").eq("next_on", tomorrow);
     for (const d of (due || []) as { owner: string; note: string; amount: number; kind: string }[]) bucket(d.owner).due.push(`${d.note} ${d.kind === "income" ? "+" : ""}${gbp(d.amount)}`);
     let sent = 0;
     for (const [owner, x] of per) {
-      if (x.paid.length) sent += await send(owner, { title: "💷 Repeats added today", body: x.paid.slice(0, 5).join(" · ") + (x.paid.length > 5 ? ` · +${x.paid.length - 5} more` : ""), tag: "paid-" + today }, "bills");
+      if (x.paid.length) sent += await send(owner, { title: "💷 Today", body: x.paid.slice(0, 5).join(" · ") + (x.paid.length > 5 ? ` · +${x.paid.length - 5} more` : ""), tag: "paid-" + today }, "bills");
       if (x.due.length) sent += await send(owner, { title: "📅 Due tomorrow", body: x.due.slice(0, 5).join(" · ") + (x.due.length > 5 ? ` · +${x.due.length - 5} more` : ""), tag: "due-" + tomorrow }, "bills");
     }
     const { data: owners } = await admin.from("fam_money_budgets").select("owner");

@@ -232,3 +232,14 @@ revoke all on function public.fam_money_catchup() from public, anon;
 grant execute on function public.fam_money_catchup() to authenticated;
 revoke all on function public.fam_money_setup() from public, anon;
 grant execute on function public.fam_money_setup() to authenticated;
+
+-- ------------------------------------------------------------------ 13 Dec 2026: Monefy-style schedule
+-- More frequencies, weekdays for weekly repeats, and remind_on ('before' | 'day' | 'none').
+-- Applied as migrations fam_money_schedule + fam_money_drop_old_next. fam_money_next() now takes a
+-- 4th argument (weekdays int[]), and fam_money__run() also returns remind_on for the daily alerts.
+alter table public.fam_money_recurring drop constraint if exists fam_money_recurring_freq_check;
+alter table public.fam_money_recurring add constraint fam_money_recurring_freq_check
+  check (freq in ('weekly','fortnightly','fourweekly','monthly','bimonthly','quarterly','halfyearly','yearly'));
+alter table public.fam_money_recurring add column if not exists weekdays int[];
+alter table public.fam_money_recurring add column if not exists remind_on text not null default 'before'
+  check (remind_on in ('none','day','before'));

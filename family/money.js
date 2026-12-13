@@ -46,19 +46,68 @@
   const cats = (kind) => M.d.categories.filter((c) => c.kind === kind && !c.archived);
   const ICONS = ['🛒', '🍔', '☕', '🍺', '⛽', '🚗', '🚆', '🅿️', '💡', '🔥', '💧', '📱', '🌐', '🏠', '🛠️', '🧸', '🎒', '👕', '🛍️', '💊', '💇', '🏋️', '⛳', '⚽', '🎬', '🎮', '📚', '🎁', '✈️', '🏖️', '🐾', '📺', '🎵', '🍷', '🚬', '💳', '🏦', '💵', '🐷', '💼', '🛡️', '🧾', '💷', '↩️', '❤️', '🏷️'];
   const COLS = ['#16938f', '#2f9e5b', '#5aa34a', '#3b7dd8', '#2bb0c9', '#6b6fd6', '#8a5cd6', '#e8546f', '#d6609c', '#d23c3c', '#f07b3f', '#f2b33d', '#a8763e', '#9a9fab'];
-  const FREQ = { weekly: 'Every week', fortnightly: 'Every 2 weeks', monthly: 'Every month', yearly: 'Every year' };
+  const FREQ = { weekly: 'Every week', fortnightly: 'Every 2 weeks', fourweekly: 'Every 4 weeks', monthly: 'Every month', bimonthly: 'Every 2 months', quarterly: 'Every 3 months', halfyearly: 'Every 6 months', yearly: 'Every year' };
+  const WD = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+  const REMIND = { before: 'Day before', day: 'On the day', none: 'No reminder' };
   const KINDS = { current: 'Current account', savings: 'Savings', credit: 'Credit card', cash: 'Cash', other: 'Other' };
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   const L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
   const R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
   const head = (title) => `<div class="sheet-head"><h2>${title}</h2><button type="button" class="icon-btn" data-close>${X}</button></div>`;
 
-  function nextDate(freq, d, anchor) {
+  // mirrors fam_money_next() in the database
+  function nextDate(freq, d, anchor, wd) {
+    if (freq === 'weekly' && wd && wd.length) { for (let k = 1; k <= 7; k++) { const x = addDays(d, k); if (wd.includes(x.getDay())) return x; } }
     if (freq === 'weekly') return addDays(d, 7);
     if (freq === 'fortnightly') return addDays(d, 14);
+    if (freq === 'fourweekly') return addDays(d, 28);
     if (freq === 'yearly') { const x = new Date(d); x.setFullYear(x.getFullYear() + 1); return x; }
-    const m = new Date(d.getFullYear(), d.getMonth() + 1, 1); const last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    const n = { bimonthly: 2, quarterly: 3, halfyearly: 6 }[freq] || 1;
+    const m = new Date(d.getFullYear(), d.getMonth() + n, 1); const last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     return new Date(m.getFullYear(), m.getMonth(), Math.min(anchor || d.getDate(), last));
+  }
+  const shortD = (s) => { const x = parse(s); return x.getDate() + ' ' + MON[x.getMonth()] + (x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''); };
+  function schedSummary(freq, wd, start, until, remind) {
+    if (!freq || freq === 'none') return '';
+    const days = freq === 'weekly' && wd && wd.length ? ': ' + WD.filter(([n]) => wd.includes(n)).map(([, l]) => l).join(', ') : '';
+    return `${FREQ[freq]}${days} · starts ${start ? shortD(start) : '…'} · ${until ? 'ends ' + shortD(until) : 'never ends'} · ${REMIND[remind || 'before'].toLowerCase()}`;
+  }
+  // Monefy-style schedule: how often (+ weekdays), when it ends, when to remind
+  function schedHTML(sc, forRec) {
+    const wd = sc.weekdays || [], on = forRec || (sc.freq && sc.freq !== 'none');
+    return `<div class="m-sched">
+      <label class="f"><span>${forRec ? 'How often' : 'Repeat'}</span><select name="${forRec ? 'freq' : 'repeat'}" data-msched>${forRec ? '' : `<option value="none">${sc.rec ? 'Stop repeating' : 'Just once'}</option>`}${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${sc.freq === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="m-sbody" ${on ? '' : 'hidden'}>
+        <div class="m-wd" ${sc.freq === 'weekly' ? '' : 'hidden'}><div class="f-l">On these days</div><div class="m-wdays">${WD.map(([n, l]) => `<button type="button" data-mwd="${n}" aria-pressed="${wd.includes(n)}">${l}</button>`).join('')}</div></div>
+        <input type="hidden" name="weekdays" value="${wd.join(',')}">
+        <div class="f-row"><label class="f"><span>Ends</span><select name="ends" data-msched><option value="never" ${sc.until ? '' : 'selected'}>Never</option><option value="on" ${sc.until ? 'selected' : ''}>On a date</option></select></label>
+          <label class="f m-until" ${sc.until ? '' : 'hidden'}><span>Last one on</span><input type="date" name="until_on" value="${esc(sc.until || '')}"></label></div>
+        <div class="f-l">Remind me</div><div class="m-rem">${Object.entries(REMIND).map(([k, l]) => `<button type="button" data-mrem="${k}" aria-pressed="${(sc.remind_on || 'before') === k}">${l}</button>`).join('')}</div>
+        <input type="hidden" name="remind_on" value="${esc(sc.remind_on || 'before')}">
+        <p class="m-ssum" data-msum>${esc(schedSummary(sc.freq, wd, sc.start, sc.until, sc.remind_on))}</p>
+      </div></div>`;
+  }
+  // read the schedule fields of a form
+  function readSched(f) {
+    const freq = (f.elements.freq || f.elements.repeat).value;
+    const wd = (f.elements.weekdays.value || '').split(',').filter((x) => x !== '').map(Number);
+    const until = f.elements.ends.value === 'on' ? f.elements.until_on.value || null : null;
+    return { freq, weekdays: freq === 'weekly' && wd.length ? wd : null, until_on: until, remind_on: f.elements.remind_on.value || 'before' };
+  }
+  function refreshSched(f) {
+    if (!f) return;
+    const freqEl = f.elements.freq || f.elements.repeat, freq = freqEl.value, body = f.querySelector('.m-sbody');
+    if (body) body.hidden = freq === 'none';
+    const wdBox = f.querySelector('.m-wd'); if (wdBox) wdBox.hidden = freq !== 'weekly';
+    const startEl = f.elements.date || f.elements.next_on;
+    if (freq === 'weekly' && !f.elements.weekdays.value && startEl && startEl.value) {
+      const dow = parse(startEl.value).getDay(); f.elements.weekdays.value = String(dow);
+      f.querySelectorAll('[data-mwd]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mwd === dow));
+    }
+    const u = f.querySelector('.m-until'); if (u) u.hidden = f.elements.ends.value !== 'on';
+    const lab = f.querySelector('[data-mstartlabel]'); if (lab) lab.textContent = freq === 'none' ? 'Date' : 'Starts on';
+    const sc = readSched(f), sum = f.querySelector('[data-msum]');
+    if (sum) sum.textContent = schedSummary(sc.freq, sc.weekdays, startEl && startEl.value, sc.until_on, sc.remind_on);
   }
 
   // ------------------------------------------------------------------ period
@@ -92,7 +141,7 @@
         if (ds > r.to || (x.until_on && ds > x.until_on)) break;
         if (ds >= r.from && ds > today) out.push({ id: 'p:' + x.id + ':' + ds, rec: x.id, kind: x.kind, amount: x.amount, category_id: x.category_id, account_id: x.account_id, to_account_id: x.to_account_id, note: x.note, on_date: ds });
         if (M.period === 'all' && ds > iso(addDays(new Date(), 366))) break;
-        d = nextDate(x.freq, d, x.anchor_day);
+        d = nextDate(x.freq, d, x.anchor_day, x.weekdays);
       }
     }
     return out.sort((a, b) => a.on_date.localeCompare(b.on_date));
@@ -337,7 +386,8 @@
     const lastAcc = lsGet('fam-money-acc');
     const defAcc = (acc(lastAcc) && !acc(lastAcc).archived ? lastAcc : (liveAccounts()[0] || {}).id) || '';
     M.draft = t ? { id: t.id, kind: t.kind, expr: String(+t.amount), cat: t.category_id, account: t.account_id, to: t.to_account_id, date: t.on_date, note: t.note || '', rec: t.recurring_id,
-        repeat: (() => { const r = M.d.recurring.find((x) => x.id === t.recurring_id); return r && r.active ? r.freq : 'none'; })(), future: true }
+        repeat: (() => { const r = M.d.recurring.find((x) => x.id === t.recurring_id); return r && r.active ? r.freq : 'none'; })(), future: true,
+        ...(() => { const r = M.d.recurring.find((x) => x.id === t.recurring_id); return r ? { weekdays: r.weekdays || [], until: r.until_on, remind_on: r.remind_on || 'before' } : {}; })() }
       : { id: null, kind: kind || 'expense', expr: '', cat: catId || null, account: M.acct !== 'all' ? M.acct : defAcc, to: '', date: M.period === 'day' ? iso(M.anchor) : todayS(), note: '', repeat: 'none' };
     if (!t && M.draft.kind === 'transfer') M.draft.to = (liveAccounts().find((a) => a.id !== M.draft.account) || {}).id || '';
     drawTx();
@@ -370,10 +420,10 @@
       ${d.kind === 'transfer' ? `<div class="f-row"><label class="f"><span>From</span><select name="account">${opts(d.account)}</select></label><label class="f"><span>To</span><select name="to">${opts(d.to, d.account)}</select></label></div>`
         : `<div class="f-l">Category</div><div class="m-cpick">${list.map((c) => `<button type="button" data-mpick="${c.id}" aria-pressed="${d.cat === c.id}"><span class="m-ic" style="background:${esc(c.colour)}">${esc(c.icon)}</span><span>${esc(c.name)}</span></button>`).join('')}</div>
         <label class="f"><span>Account</span><select name="account">${opts(d.account)}</select></label>`}
-      <div class="f-row"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(d.date)}" required></label>
-        <label class="f"><span>Repeat</span><select name="repeat"><option value="none">${d.rec ? 'Stop repeating' : 'Just once'}</option>${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${d.repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <label class="f"><span data-mstartlabel>${d.repeat && d.repeat !== 'none' ? 'Starts on' : 'Date'}</span><input type="date" name="date" value="${esc(d.date)}" required data-msched></label>
+      ${schedHTML({ freq: d.repeat, weekdays: d.weekdays, until: d.until, remind_on: d.remind_on, start: d.date, rec: d.rec }, false)}
       ${d.rec && M.d.recurring.find((x) => x.id === d.rec) ? `<label class="switch">Also change the future repeats (amount, category, account, note)<input type="checkbox" name="future" ${d.future ? 'checked' : ''}></label>
-        <p class="small" style="margin:-4px 0 12px"><button type="button" class="link" data-mrec="${d.rec}">🔁 Edit the repeat itself (next date, end date, reminders)</button></p>` : ''}
+        <p class="small" style="margin:-4px 0 12px"><button type="button" class="link" data-mrec="${d.rec}">🔁 Edit the repeat itself (next date, amount and more)</button></p>` : ''}
       <label class="f"><span>Note</span><input type="text" name="note" maxlength="120" value="${esc(d.note)}" placeholder="${d.kind === 'income' ? 'e.g. December pay' : d.kind === 'transfer' ? 'e.g. Savings pot' : 'e.g. Tesco big shop'}"></label>
       <div class="sheet-actions">${d.id ? `<button type="button" class="btn danger" data-m="deltx">Delete</button>` : ''}<button class="btn ${d.kind === 'expense' ? 'pink' : ''}" type="submit">Save</button></div></form>`);
   }
@@ -385,6 +435,7 @@
     if (v('date') !== undefined) M.draft.date = v('date');
     if (v('note') !== undefined) M.draft.note = v('note');
     if (v('repeat') !== undefined) M.draft.repeat = v('repeat');
+    if (f.elements.ends) { const sc = readSched(f); M.draft.weekdays = sc.weekdays || []; M.draft.until = sc.until_on; M.draft.remind_on = sc.remind_on; }
     if (f.elements.future) M.draft.future = f.elements.future.checked;
   }
   function key(k) {
@@ -434,19 +485,18 @@
       <div class="sheet-actions">${id ? `<button type="button" class="btn danger" data-m="delbud">Delete</button>` : ''}<button class="btn" type="submit">Save</button></div></form>`);
   }
   function recSheet(id) {
-    const r = M.d.recurring.find((x) => x.id === id) || { kind: 'expense', amount: '', note: '', category_id: null, account_id: (liveAccounts()[0] || {}).id, to_account_id: null, freq: 'monthly', next_on: todayS(), until_on: null, remind: true, active: true };
+    const r = M.d.recurring.find((x) => x.id === id) || { kind: 'expense', amount: '', note: '', category_id: null, account_id: (liveAccounts()[0] || {}).id, to_account_id: null, freq: 'monthly', next_on: todayS(), until_on: null, remind_on: 'before', weekdays: null, active: true };
     const accs = liveAccounts();
     const ao = (sel) => accs.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.icon)} ${esc(a.name)}</option>`).join('');
     H().openSheet(`<form id="m-rec" data-id="${esc(id || '')}">${head(id ? 'Edit repeat' : 'New repeat')}
       <label class="f"><span>Type</span><select name="kind" id="mRecKind"><option value="expense" ${r.kind === 'expense' ? 'selected' : ''}>Bill or spend</option><option value="income" ${r.kind === 'income' ? 'selected' : ''}>Income</option><option value="transfer" ${r.kind === 'transfer' ? 'selected' : ''}>Move between accounts</option></select></label>
       <label class="f"><span>Name</span><input type="text" name="note" required maxlength="80" value="${esc(r.note)}" placeholder="e.g. Netflix, Rent, Salary"></label>
-      <div class="f-row"><label class="f"><span>Amount (£)</span><input type="number" name="amount" step="0.01" min="0.01" required value="${r.amount ? +r.amount : ''}" inputmode="decimal"></label>
-        <label class="f"><span>How often</span><select name="freq">${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${r.freq === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <label class="f"><span>Amount (£)</span><input type="number" name="amount" step="0.01" min="0.01" required value="${r.amount ? +r.amount : ''}" inputmode="decimal"></label>
       <label class="f m-notx"><span>Category</span><select name="category"><option value="">None</option>${M.d.categories.filter((c) => !c.archived).map((c) => `<option value="${c.id}" data-kind="${c.kind}" ${r.category_id === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}${c.kind === 'income' ? ' (in)' : ''}</option>`).join('')}</select></label>
       <div class="f-row"><label class="f"><span>${r.kind === 'transfer' ? 'From' : 'Account'}</span><select name="account">${ao(r.account_id)}</select></label>
         <label class="f m-tx-only" ${r.kind === 'transfer' ? '' : 'hidden'}><span>To</span><select name="to">${ao(r.to_account_id || (accs.find((a) => a.id !== r.account_id) || {}).id)}</select></label></div>
-      <div class="f-row"><label class="f"><span>Next one</span><input type="date" name="next_on" required value="${esc(r.next_on)}"></label><label class="f"><span>Ends (optional)</span><input type="date" name="until_on" value="${esc(r.until_on || '')}"></label></div>
-      <label class="switch">Remind me the day before<input type="checkbox" name="remind" ${r.remind ? 'checked' : ''}></label>
+      <label class="f"><span>${id ? 'Next one on' : 'Starts on'}</span><input type="date" name="next_on" required value="${esc(r.next_on)}" data-msched></label>
+      ${schedHTML({ freq: r.freq, weekdays: r.weekdays || [], until: r.until_on, remind_on: r.remind_on || 'before', start: r.next_on }, true)}
       ${id ? `<label class="switch">Running<input type="checkbox" name="active" ${r.active ? 'checked' : ''}></label>` : ''}
       <p class="muted small">It adds itself on the day. If the date's today or earlier, it's added straight away.</p>
       <div class="sheet-actions">${id ? `<button type="button" class="btn danger" data-m="delrec">Delete</button>` : ''}<button class="btn" type="submit">Save</button></div></form>`);
@@ -528,10 +578,16 @@
 
   // ------------------------------------------------------------------ events
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-m],[data-mseg],[data-mshift],[data-macct],[data-madd],[data-mtx],[data-mkind],[data-mkey],[data-mpick],[data-macc],[data-mcate],[data-mbud],[data-mrec],[data-mcatf],[data-mper],[data-mauth],[data-mdeluser],[data-mfold]');
+    const t = ev.target.closest('[data-m],[data-mseg],[data-mshift],[data-macct],[data-madd],[data-mtx],[data-mkind],[data-mkey],[data-mpick],[data-macc],[data-mcate],[data-mbud],[data-mrec],[data-mcatf],[data-mper],[data-mauth],[data-mdeluser],[data-mfold],[data-mwd],[data-mrem]');
     if (!t) return;
     ev.stopImmediatePropagation(); ev.preventDefault();
     const d = t.dataset;
+    if (d.mwd !== undefined) {
+      const f = t.closest('form'); t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true');
+      f.elements.weekdays.value = [...f.querySelectorAll('[data-mwd][aria-pressed="true"]')].map((b) => b.dataset.mwd).join(',');
+      refreshSched(f); return;
+    }
+    if (d.mrem) { const f = t.closest('form'); f.querySelectorAll('[data-mrem]').forEach((b) => b.setAttribute('aria-pressed', b === t)); f.elements.remind_on.value = d.mrem; refreshSched(f); return; }
     if (d.mfold) { if (M.fold.has(d.mfold)) M.fold.delete(d.mfold); else M.fold.add(d.mfold); rerender(); return; }
     if (d.mseg) { M.seg = d.mseg; rerender(); window.scrollTo(0, 0); return; }
     if (d.mshift) { shift(+d.mshift); rerender(); return; }
@@ -586,6 +642,7 @@
   }, true);
   document.addEventListener('change', async (ev) => {
     const el = ev.target;
+    if (el.hasAttribute && el.hasAttribute('data-msched')) { refreshSched(el.form); return; }
     if (el.id === 'mRecKind') { const f = el.form; f.querySelector('.m-tx-only').hidden = el.value !== 'transfer'; f.querySelector('.m-notx').hidden = el.value === 'transfer'; return; }
     if (el.name === 'account' && el.form && el.form.id === 'm-tx' && M.draft.kind === 'transfer') { grabDraft(); if (M.draft.to === M.draft.account) M.draft.to = (liveAccounts().find((a) => a.id !== M.draft.account) || {}).id || ''; drawTx(); return; }
     if (el.id === 'mPushBud' || el.id === 'mPushBill') {
@@ -642,6 +699,7 @@
           if (!(amount > 0)) { toast('Type an amount first'); if (sub) sub.disabled = false; return; }
           if (!d.account) { toast('Add an account first (Money › More)'); if (sub) sub.disabled = false; return; }
           if (d.kind === 'transfer' && (!d.to || d.to === d.account)) { toast('Pick two different accounts'); if (sub) sub.disabled = false; return; }
+          if (d.repeat && d.repeat !== 'none' && d.until && d.until < (d.date || todayS())) { toast('The end date is before the start'); if (sub) sub.disabled = false; return; }
           const row = { kind: d.kind, amount, account_id: d.account, to_account_id: d.kind === 'transfer' ? d.to : null, category_id: d.kind === 'transfer' ? null : d.cat, on_date: d.date || todayS(), note: d.note.trim() || null };
           lsSet('fam-money-acc', d.account);
           if (d.id) {
@@ -651,16 +709,20 @@
               const patch = {};
               if (d.future) Object.assign(patch, { kind: row.kind, amount, account_id: row.account_id, to_account_id: row.to_account_id, category_id: row.category_id, note: (row.note || r.note).slice(0, 80) });
               if (d.repeat === 'none') { if (r.active) patch.active = false; }
-              else if (d.repeat !== r.freq || !r.active) {
-                const last = M.d.tx.filter((x) => x.recurring_id === r.id && x.id !== d.id).map((x) => x.on_date).concat(row.on_date).sort().pop();
-                const anchor = dt.getDate();
-                Object.assign(patch, { freq: d.repeat, active: true, anchor_day: anchor, next_on: iso(nextDate(d.repeat, parse(last), anchor)) });
+              else {
+                const wd = d.repeat === 'weekly' && d.weekdays && d.weekdays.length ? d.weekdays : null;
+                Object.assign(patch, { until_on: d.until || null, remind_on: d.remind_on || 'before', remind: (d.remind_on || 'before') !== 'none', weekdays: wd });
+                if (d.repeat !== r.freq || !r.active || String(wd || '') !== String(r.weekdays || '')) {
+                  const last = M.d.tx.filter((x) => x.recurring_id === r.id && x.id !== d.id).map((x) => x.on_date).concat(row.on_date).sort().pop();
+                  const anchor = dt.getDate();
+                  Object.assign(patch, { freq: d.repeat, active: true, anchor_day: anchor, next_on: iso(nextDate(d.repeat, parse(last), anchor, wd)) });
+                }
               }
               if (Object.keys(patch).length) await run(sbm.from('fam_money_recurring').update(patch).eq('id', r.id));
               await run(sbm.from('fam_money_tx').update(row).eq('id', d.id), d.repeat === 'none' && r.active ? 'Saved. It won\'t repeat any more' : 'Saved');
             } else if (d.repeat && d.repeat !== 'none') {
               const nm = row.note || (d.kind === 'transfer' ? 'Move to ' + accName(d.to) : (cat(d.cat) || {}).name || 'Repeat');
-              const { data: rr, error } = await sbm.from('fam_money_recurring').insert({ kind: d.kind, amount, account_id: d.account, to_account_id: row.to_account_id, category_id: row.category_id, note: nm.slice(0, 80), freq: d.repeat, anchor_day: dt.getDate(), next_on: iso(nextDate(d.repeat, dt, dt.getDate())) }).select('id').single();
+              const { data: rr, error } = await sbm.from('fam_money_recurring').insert({ kind: d.kind, amount, account_id: d.account, to_account_id: row.to_account_id, category_id: row.category_id, note: nm.slice(0, 80), freq: d.repeat, anchor_day: dt.getDate(), next_on: iso(nextDate(d.repeat, dt, dt.getDate(), d.repeat === 'weekly' && d.weekdays && d.weekdays.length ? d.weekdays : null)), weekdays: d.repeat === 'weekly' && d.weekdays && d.weekdays.length ? d.weekdays : null, until_on: d.until || null, remind_on: d.remind_on || 'before', remind: (d.remind_on || 'before') !== 'none' }).select('id').single();
               if (error) { toast('Could not save the repeat: ' + error.message); throw error; }
               await run(sbm.from('fam_money_tx').update(Object.assign(row, { recurring_id: rr.id })).eq('id', d.id), 'Saved. It now repeats ' + FREQ[d.repeat].toLowerCase());
             } else await run(sbm.from('fam_money_tx').update(row).eq('id', d.id), 'Saved');
@@ -670,7 +732,7 @@
             let recId = null;
             if (d.repeat && d.repeat !== 'none') {
               const dt = parse(row.on_date), nm = row.note || (d.kind === 'transfer' ? 'Move to ' + accName(d.to) : (cat(d.cat) || {}).name || 'Repeat');
-              const { data: rr, error } = await sbm.from('fam_money_recurring').insert({ kind: d.kind, amount, account_id: d.account, to_account_id: row.to_account_id, category_id: row.category_id, note: nm.slice(0, 80), freq: d.repeat, anchor_day: dt.getDate(), next_on: iso(nextDate(d.repeat, dt, dt.getDate())) }).select('id').single();
+              const { data: rr, error } = await sbm.from('fam_money_recurring').insert({ kind: d.kind, amount, account_id: d.account, to_account_id: row.to_account_id, category_id: row.category_id, note: nm.slice(0, 80), freq: d.repeat, anchor_day: dt.getDate(), next_on: iso(nextDate(d.repeat, dt, dt.getDate(), d.repeat === 'weekly' && d.weekdays && d.weekdays.length ? d.weekdays : null)), weekdays: d.repeat === 'weekly' && d.weekdays && d.weekdays.length ? d.weekdays : null, until_on: d.until || null, remind_on: d.remind_on || 'before', remind: (d.remind_on || 'before') !== 'none' }).select('id').single();
               if (error) { toast('Could not save the repeat: ' + error.message); throw error; }
               recId = rr.id;
             }
@@ -701,7 +763,9 @@
         }
         case 'm-rec': {
           const kind = v('kind'), next = v('next_on');
-          const row = { kind, note: v('note'), amount: Number(v('amount')), freq: v('freq'), account_id: v('account'), to_account_id: kind === 'transfer' ? v('to') : null, category_id: kind === 'transfer' ? null : v('category') || null, next_on: next, anchor_day: parse(next).getDate(), until_on: v('until_on') || null, remind: f.elements.remind.checked, active: f.elements.active ? f.elements.active.checked : true };
+          const sc = readSched(f);
+          if (sc.until_on && sc.until_on < next) { toast('The end date is before the start'); if (sub) sub.disabled = false; return; }
+          const row = { kind, note: v('note'), amount: Number(v('amount')), freq: sc.freq, weekdays: sc.weekdays, account_id: v('account'), to_account_id: kind === 'transfer' ? v('to') : null, category_id: kind === 'transfer' ? null : v('category') || null, next_on: next, anchor_day: parse(next).getDate(), until_on: sc.until_on, remind_on: sc.remind_on, remind: sc.remind_on !== 'none', active: f.elements.active ? f.elements.active.checked : true };
           if (kind === 'transfer' && row.to_account_id === row.account_id) { toast('Pick two different accounts'); if (sub) sub.disabled = false; return; }
           if (f.dataset.id) await run(sbm.from('fam_money_recurring').update(row).eq('id', f.dataset.id), 'Repeat saved');
           else await run(sbm.from('fam_money_recurring').insert(row), 'Repeat added');
