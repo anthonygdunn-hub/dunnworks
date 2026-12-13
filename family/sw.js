@@ -2,8 +2,8 @@
  * The app's own files are fetched fresh whenever there's signal (so updates show straight away)
  * and only fall back to the saved copy when offline. Family data always comes live from Supabase
  * and is never cached here. Bump VERSION on every release. */
-const VERSION = 'fam-v11';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
+const VERSION = 'fam-v12';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'money.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/apple-touch-icon-v2.png'];
 self.addEventListener('install', (e) => {
   // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files
@@ -28,4 +28,21 @@ self.addEventListener('fetch', (e) => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request.mode === 'navigate' ? 'index.html' : e.request, copy)); }
     return res;
   }).catch(() => caches.match(e.request.mode === 'navigate' ? 'index.html' : e.request)));
+});
+
+// Money phone alerts (fam-money edge function)
+self.addEventListener('push', (e) => {
+  let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'Dunn Hub', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Dunn Hub', {
+    body: m.body || '', tag: m.tag, icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png', data: { url: m.url || './#money' }
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './#money', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const c = list.find((w) => w.url.startsWith(self.registration.scope));
+    if (c) { c.navigate(url).catch(() => {}); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

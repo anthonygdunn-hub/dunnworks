@@ -7,7 +7,7 @@
   'use strict';
 
   const sb = window.supabase.createClient(FAM.url, FAM.key, {
-    auth: { storageKey: 'fam-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: { storageKey: 'fam-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: !/[?&]money=1\b/.test(location.search) } // Money links are for Money's own sign-in (money.js)
   });
   const $app = document.getElementById('app');
   const $sheet = document.getElementById('sheet');
@@ -19,7 +19,7 @@
   const S = {
     session: null, user: null, member: null, loaded: false, authView: 'signin', authMsg: '', authErr: '',
     d: Object.fromEntries(TABLES.map((t) => [t, []])),
-    tab: lsGet('fam-tab') || 'today', sub: null, foodSeg: 'shop', kid: 'stanley', kidsWeek: 0, mealWeek: 0,
+    tab: /^#money/.test(location.hash) || /[?&]money=1\b/.test(location.search) ? 'money' : lsGet('fam-tab') || 'today', sub: null, foodSeg: 'shop', kid: 'stanley', kidsWeek: 0, mealWeek: 0,
     shiftWho: null, shiftMonth: new Date(), shiftType: null, shiftSel: [], shiftSaving: false,
     filter: [], calDays: 42, calView: lsGet('fam-calview') || 'list', calAnchor: new Date(), gcal: null, syncing: false,
     me: lsGet('fam-me')
@@ -66,6 +66,7 @@
     cal: I('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'),
     food: I('<path d="M6 2v8a3 3 0 0 0 6 0V2M9 2v20M18 22V2c-2.5 1.5-4 4.5-4 8h4"/>'),
     kids: I('<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>'),
+    money: I('<path d="M16.5 7.5A4 4 0 0 0 9 9c0 2.2.6 3.6.6 5.6 0 2-1 3.6-3.1 4.4h11.2M6.8 13h7.4"/>'),
     home: I('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
     check: I('<path d="M20 6 9 17l-5-5"/>'),
     left: I('<path d="m15 18-6-6 6-6"/>'), right: I('<path d="m9 18 6-6-6-6"/>'),
@@ -184,13 +185,13 @@
     if (!S.loaded) { $app.innerHTML = '<div class="boot"><img src="icons/icon-192-v2.png" alt="" width="72" height="72"><p>Loading Dunn Hub</p></div>'; return; }
     if (!S.member) return renderNotMember();
     if (!S.me) return renderWho();
-    const views = { today: vToday, cal: vCal, food: vFood, kids: vKids, home: vHome };
+    const views = { today: vToday, cal: vCal, food: vFood, kids: vKids, money: () => (window.MONEY ? window.MONEY.view() : ''), home: vHome };
     const y = window.scrollY, same = render.last === S.tab + (S.sub || '');
     $app.innerHTML = (views[S.tab] || vToday)() + tabBar();
     if (same) window.scrollTo(0, y); render.last = S.tab + (S.sub || '');
   }
   function tabBar() {
-    const t = [['today', 'Today', ICON.today], ['cal', 'Calendar', ICON.cal], ['food', 'Food', ICON.food], ['kids', 'Kids', ICON.kids], ['home', 'Home', ICON.home]];
+    const t = [['today', 'Today', ICON.today], ['cal', 'Calendar', ICON.cal], ['food', 'Food', ICON.food], ['kids', 'Kids', ICON.kids], ['money', 'Money', ICON.money], ['home', 'Home', ICON.home]];
     return `<div class="tabs"><nav>${t.map(([id, l, ic]) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${ic}${l}</button>`).join('')}</nav></div>`;
   }
   function header(title, sub) {
@@ -846,6 +847,7 @@
       <div class="card"><div class="card-h"><h2>People</h2></div>${S.d.people.map((p) => `<button class="row btnrow" data-person="${p.id}">${dot(p.id)}<div class="grow"><div class="title">${esc(p.name)}</div><div class="faint small">${p.kind === 'child' ? 'Child' : p.kind === 'group' ? 'Whole family' : p.kind === 'pet' ? 'Pet' : 'Adult'}${p.drives ? ' · does lifts' : ''}</div></div></button>`).join('')}<button class="btn block ghost" style="margin-top:8px" data-person="">Add a person</button></div>
       <div class="card"><h2>Who can log in</h2>${S.d.members.map((m) => `<div class="row"><div class="grow"><div class="title">${esc(m.name)}</div><div class="faint small">${esc(m.email)}${m.role === 'admin' ? ' · can manage logins' : ''}</div></div>${admin && m.email !== S.user.email ? `<button class="icon-btn" data-delmember="${esc(m.email)}" aria-label="Remove">${ICON.trash}</button>` : ''}</div>`).join('')}
         ${admin ? `<form id="memberAdd" style="margin-top:12px"><label class="f"><span>Add a login (e.g. Nana)</span><input type="text" name="name" placeholder="Name" required></label><label class="f"><input type="email" name="email" placeholder="Their email" required></label><button class="btn block" type="submit">Add login</button></form><p class="muted small">They then open dunnworks.io/family, tap "Create the login" and use that email.</p>` : ''}</div>
+      ${window.MONEY ? window.MONEY.settingsCard() : ''}
       <button class="btn block ghost" data-act="signout">Sign out</button>`;
   }
   function personSheet(id) {
@@ -1130,6 +1132,9 @@
     await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/family/' });
     S.authErr = ''; S.authMsg = 'If that email has a login, a reset link is on its way.'; renderAuth();
   }
+
+  // shared with money.js (Money tab)
+  window.HUB = { sb, S, render, toast, openSheet, closeSheet, header };
 
   // ------------------------------------------------------------------ boot
   async function boot() {
