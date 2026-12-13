@@ -862,7 +862,7 @@
   }
 
   // ------------------------------------------------------------------ sheet
-  function openSheet(html) { $sheetCard.innerHTML = html; $sheet.hidden = false; document.body.style.overflow = 'hidden'; const f = $sheetCard.querySelector('input[type=text]:not([value]), input[type=text][value=""]'); if (f && !('ontouchstart' in window)) f.focus(); }
+  function openSheet(html) { $sheetCard.innerHTML = html; $sheetCard.scrollTop = 0; $sheet.hidden = false; $sheetCard.scrollTop = 0; requestAnimationFrame(() => { $sheetCard.scrollTop = 0; }); document.body.style.overflow = 'hidden'; const f = $sheetCard.querySelector('input[type=text]:not([value]), input[type=text][value=""]'); if (f && !('ontouchstart' in window)) f.focus(); }
   function closeSheet() { $sheet.hidden = true; $sheetCard.innerHTML = ''; delete $sheetCard.dataset.ev; document.body.style.overflow = ''; render(); }
 
   // ------------------------------------------------------------------ events: clicks
