@@ -317,22 +317,31 @@
     if (!t && M.draft.kind === 'transfer') M.draft.to = (liveAccounts().find((a) => a.id !== M.draft.account) || {}).id || '';
     drawTx();
   }
+  // calculator maths with the usual order (× and ÷ before + and −)
   function evalExpr(e) {
-    const s = String(e || '').replace(/[^0-9.+\-]/g, ''); if (!s) return 0;
-    const parts = s.match(/[+\-]?[0-9.]+/g) || []; let v = 0;
-    for (const p of parts) { const n = parseFloat(p); if (!isNaN(n)) v += n; }
-    return Math.round(v * 100) / 100;
+    const tok = String(e || '').match(/\d+\.?\d*|\.\d+|[+\-*/]/g); if (!tok) return 0;
+    const terms = []; let op = '+', cur = null, mul = null;
+    const flush = () => { if (cur === null) return; terms.push(op === '-' ? -cur : cur); cur = null; };
+    for (const t of tok) {
+      if (/[+\-]/.test(t)) { flush(); op = t; mul = null; }
+      else if (/[*/]/.test(t)) { mul = t; }
+      else { const n = parseFloat(t); if (cur === null || mul === null) cur = n; else cur = mul === '*' ? cur * n : n === 0 ? cur : cur / n; mul = null; }
+    }
+    flush();
+    const v = terms.reduce((a, x) => a + x, 0);
+    return Math.max(0, Math.round(v * 100) / 100);
   }
+  const showSum = (e) => (/[+\-*/]/.test(e) ? `<span class="m-expr">${esc(e.replace(/-/g, '−').replace(/\*/g, '×').replace(/\//g, '÷'))} =</span>` : '');
+  const amountBox = (e) => `<div class="m-abtns"><button type="button" class="m-del" data-mkey="⌫" aria-label="Delete last">⌫</button><button type="button" class="m-clr" data-mkey="C">Clear</button></div><div class="m-aval">${showSum(e)}<b id="mAmt">${gbp(evalExpr(e)).replace('−', '')}</b></div>`;
   function drawTx() {
     const d = M.draft, list = d.kind === 'transfer' ? [] : cats(d.kind);
     if (d.kind !== 'transfer' && d.cat && !list.find((c) => c.id === d.cat)) d.cat = null;
     const accs = liveAccounts().concat(M.d.accounts.filter((a) => a.archived && (a.id === d.account || a.id === d.to)));
     const opts = (sel, skip) => accs.filter((a) => a.id !== skip).map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.icon)} ${esc(a.name)}</option>`).join('');
-    const showExpr = /[+\-]/.test(d.expr.replace(/^-/, '')) ? `<span class="m-expr">${esc(d.expr.replace(/-/g, '−'))} =</span>` : '';
     H().openSheet(`<form id="m-tx">${head(d.id ? 'Edit entry' : 'New entry')}
       <div class="seg m-kinds">${[['expense', '− Spend'], ['income', '+ Income'], ['transfer', '⇄ Move']].map(([k, l]) => `<button type="button" data-mkind="${k}" aria-pressed="${d.kind === k}">${l}</button>`).join('')}</div>
-      <div class="m-amount m-k-${d.kind}">${showExpr}<b id="mAmt">${gbp(evalExpr(d.expr)).replace('−', '')}</b></div>
-      <div class="m-pad">${['7', '8', '9', '⌫', '4', '5', '6', '−', '1', '2', '3', '+', '00', '0', '.', 'C'].map((k) => `<button type="button" data-mkey="${k}" class="${/[⌫−+C]/.test(k) ? 'm-op' : ''}">${k}</button>`).join('')}</div>
+      <div class="m-amount m-k-${d.kind}">${amountBox(d.expr)}</div>
+      <div class="m-pad">${['1', '2', '3', '+', '4', '5', '6', '−', '7', '8', '9', '×', '.', '0', '=', '÷'].map((k) => `<button type="button" data-mkey="${k}" class="${/[−+×÷=]/.test(k) ? 'm-op' : ''}">${k}</button>`).join('')}</div>
       ${d.kind === 'transfer' ? `<div class="f-row"><label class="f"><span>From</span><select name="account">${opts(d.account)}</select></label><label class="f"><span>To</span><select name="to">${opts(d.to, d.account)}</select></label></div>`
         : `<div class="f-l">Category</div><div class="m-cpick">${list.map((c) => `<button type="button" data-mpick="${c.id}" aria-pressed="${d.cat === c.id}"><span class="m-ic" style="background:${esc(c.colour)}">${esc(c.icon)}</span><span>${esc(c.name)}</span></button>`).join('')}</div>
         <label class="f"><span>Account</span><select name="account">${opts(d.account)}</select></label>`}
@@ -352,14 +361,17 @@
   }
   function key(k) {
     const d = M.draft; let e = d.expr;
+    const OPS = { '+': '+', '−': '-', '×': '*', '÷': '/' };
+    const last = () => e.split(/[+\-*/]/).pop();
     if (k === 'C') e = '';
     else if (k === '⌫') e = e.slice(0, -1);
-    else if (k === '+' || k === '−') { const op = k === '+' ? '+' : '-'; e = /[+\-]$/.test(e) ? e.slice(0, -1) + op : e ? e + op : e; }
-    else if (k === '.') { const last = e.split(/[+\-]/).pop(); if (!last.includes('.')) e += last ? '.' : '0.'; }
-    else { const last = e.split(/[+\-]/).pop(); if (/\.\d\d$/.test(last)) return; if (e.length > 24) return; e += k; }
+    else if (k === '=') { const v = evalExpr(e); e = v ? String(v) : ''; }
+    else if (OPS[k]) { if (!e) return; e = /[+\-*/]$/.test(e) ? e.slice(0, -1) + OPS[k] : e + OPS[k]; }
+    else if (k === '.') { if (!last().includes('.')) e += last() ? '.' : '0.'; }
+    else { if (/\.\d\d$/.test(last()) || e.length > 30) return; e += k; }
     d.expr = e;
     const box = document.querySelector('.m-amount');
-    if (box) box.innerHTML = (/[+\-]/.test(e) ? `<span class="m-expr">${esc(e.replace(/-/g, '−'))} =</span>` : '') + `<b id="mAmt">${gbp(evalExpr(e)).replace('−', '')}</b>`;
+    if (box) box.innerHTML = amountBox(e);
   }
 
   function accSheet(id) {

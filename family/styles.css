@@ -337,3 +337,9 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .m-circ-minus { border: 6px solid var(--pink); color: var(--pink); }
 .m-circ-plus { border: 6px solid var(--green); color: var(--green); }
 .m-circ:active { transform: scale(.94); }
+/* Money: amount row with delete/clear on the left */
+.m-amount { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.m-aval { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.m-abtns { display: flex; gap: 6px; flex: none; }
+.m-del, .m-clr { border: 0; background: var(--line); color: var(--soft); border-radius: 12px; height: 40px; padding: 0 12px; font: 600 15px Inter, sans-serif; }
+.m-del { font-size: 20px; }
