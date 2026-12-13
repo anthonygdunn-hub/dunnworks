@@ -386,7 +386,7 @@
     const t = id ? M.d.tx.find((x) => x.id === id) : null;
     const lastAcc = lsGet('fam-money-acc');
     const defAcc = (acc(lastAcc) && !acc(lastAcc).archived ? lastAcc : (liveAccounts()[0] || {}).id) || '';
-    M.draft = t ? { id: t.id, kind: t.kind, expr: String(+t.amount), cat: t.category_id, account: t.account_id, to: t.to_account_id, date: t.on_date, note: t.note || '', rec: t.recurring_id,
+    M.draft = t ? { id: t.id, kind: t.kind, expr: String(Math.round(+t.amount * 100)), cat: t.category_id, account: t.account_id, to: t.to_account_id, date: t.on_date, note: t.note || '', rec: t.recurring_id,
         repeat: (() => { const r = M.d.recurring.find((x) => x.id === t.recurring_id); return r && r.active ? r.freq : 'none'; })(), future: true,
         ...(() => { const r = M.d.recurring.find((x) => x.id === t.recurring_id); return r ? { weekdays: r.weekdays || [], until: r.until_on, remind_on: r.remind_on || 'before' } : {}; })() }
       : { id: null, kind: kind || 'expense', expr: '', cat: catId || null, account: M.acct !== 'all' ? M.acct : defAcc, to: '', date: M.period === 'day' ? iso(M.anchor) : todayS(), note: '', repeat: 'none' };
@@ -394,20 +394,30 @@
     drawTx();
   }
   // calculator maths with the usual order (× and ÷ before + and −)
+  // Till-style entry: amounts are typed in pence and fill from the right (3 0 9 9 = £30.99).
+  // A number straight after × or ÷ is a plain number (1250 × 3 = £37.50).
+  function tokens(e) {
+    const tok = String(e || '').match(/\d+|[+\-*/]/g) || []; let prev = null;
+    return tok.map((t) => { const isNum = /\d/.test(t), plain = isNum && (prev === '*' || prev === '/'); prev = t; return { t, isNum, val: isNum ? (plain ? +t : +t / 100) : null, plain }; });
+  }
   function evalExpr(e) {
-    const tok = String(e || '').match(/\d+\.?\d*|\.\d+|[+\-*/]/g); if (!tok) return 0;
+    const tok = tokens(e); if (!tok.length) return 0;
     const terms = []; let op = '+', cur = null, mul = null;
     const flush = () => { if (cur === null) return; terms.push(op === '-' ? -cur : cur); cur = null; };
-    for (const t of tok) {
-      if (/[+\-]/.test(t)) { flush(); op = t; mul = null; }
-      else if (/[*/]/.test(t)) { mul = t; }
-      else { const n = parseFloat(t); if (cur === null || mul === null) cur = n; else cur = mul === '*' ? cur * n : n === 0 ? cur : cur / n; mul = null; }
+    for (const x of tok) {
+      if (x.t === '+' || x.t === '-') { flush(); op = x.t; mul = null; }
+      else if (x.t === '*' || x.t === '/') { mul = x.t; }
+      else if (cur === null || mul === null) cur = x.val;
+      else { cur = mul === '*' ? cur * x.val : x.val === 0 ? cur : cur / x.val; mul = null; }
     }
     flush();
-    const v = terms.reduce((a, x) => a + x, 0);
-    return Math.max(0, Math.round(v * 100) / 100);
+    return Math.max(0, Math.round(terms.reduce((a, v) => a + v, 0) * 100) / 100);
   }
-  const showSum = (e) => (/[+\-*/]/.test(e) ? `<span class="m-expr">${esc(e.replace(/-/g, '−').replace(/\*/g, '×').replace(/\//g, '÷'))} =</span>` : '');
+  const showSum = (e) => {
+    const tok = tokens(e); if (!tok.some((x) => !x.isNum)) return '';
+    const txt = tok.map((x) => (x.isNum ? (x.plain ? String(x.val) : '£' + x.val.toFixed(2)) : { '+': ' + ', '-': ' − ', '*': ' × ', '/': ' ÷ ' }[x.t])).join('');
+    return `<span class="m-expr">${esc(txt)} =</span>`;
+  };
   const amountBox = (e) => `<div class="m-abtns"><button type="button" class="m-del" data-mkey="⌫" aria-label="Delete last">⌫</button><button type="button" class="m-clr" data-mkey="C">Clear</button></div><div class="m-aval">${showSum(e)}<b id="mAmt">${gbp(evalExpr(e)).replace('−', '')}</b></div>`;
   function drawTx() {
     const d = M.draft, list = d.kind === 'transfer' ? [] : cats(d.kind);
@@ -417,7 +427,7 @@
     H().openSheet(`<form id="m-tx">${head(d.id ? 'Edit entry' : 'New entry')}
       <div class="seg m-kinds">${[['expense', '− Spend'], ['income', '+ Income'], ['transfer', '⇄ Move']].map(([k, l]) => `<button type="button" data-mkind="${k}" aria-pressed="${d.kind === k}">${l}</button>`).join('')}</div>
       <div class="m-amount m-k-${d.kind}">${amountBox(d.expr)}</div>
-      <div class="m-pad">${['1', '2', '3', '+', '4', '5', '6', '−', '7', '8', '9', '×', '.', '0', '=', '÷'].map((k) => `<button type="button" data-mkey="${k}" class="${/[−+×÷=]/.test(k) ? 'm-op' : ''}">${k}</button>`).join('')}</div>
+      <div class="m-pad">${['1', '2', '3', '+', '4', '5', '6', '−', '7', '8', '9', '×', '00', '0', '=', '÷'].map((k) => `<button type="button" data-mkey="${k}" class="${/[−+×÷=]/.test(k) ? 'm-op' : ''}">${k}</button>`).join('')}</div>
       ${d.kind === 'transfer' ? `<div class="f-row"><label class="f"><span>From</span><select name="account">${opts(d.account)}</select></label><label class="f"><span>To</span><select name="to">${opts(d.to, d.account)}</select></label></div>`
         : `<label class="f"><span>Category</span><select name="cat" class="m-catsel"><option value="">Choose a category</option>${list.map((c) => `<option value="${c.id}" ${d.cat === c.id ? 'selected' : ''}>${esc(c.icon)}  ${esc(c.name)}</option>`).join('')}</select></label>
         <label class="f"><span>Account</span><select name="account">${opts(d.account)}</select></label>`}
@@ -446,10 +456,9 @@
     const last = () => e.split(/[+\-*/]/).pop();
     if (k === 'C') e = '';
     else if (k === '⌫') e = e.slice(0, -1);
-    else if (k === '=') { const v = evalExpr(e); e = v ? String(v) : ''; }
+    else if (k === '=') { const v = evalExpr(e); e = v ? String(Math.round(v * 100)) : ''; }
     else if (OPS[k]) { if (!e) return; e = /[+\-*/]$/.test(e) ? e.slice(0, -1) + OPS[k] : e + OPS[k]; }
-    else if (k === '.') { if (!last().includes('.')) e += last() ? '.' : '0.'; }
-    else { if (/\.\d\d$/.test(last()) || e.length > 30) return; e += k; }
+    else { if (last().length + k.length > 9 || e.length > 40) return; if (last() === '' && /^0+$/.test(k)) return; e += k; }
     d.expr = e;
     const box = document.querySelector('.m-amount');
     if (box) box.innerHTML = amountBox(e);
