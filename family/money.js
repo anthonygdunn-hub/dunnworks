@@ -778,5 +778,26 @@
     } catch (e) { if (sub) sub.disabled = false; console.warn(e); }
   }, true);
 
+  // swipe right = previous period, swipe left = next (Overview and Spending only)
+  let sw = null;
+  document.addEventListener('touchstart', (ev) => {
+    const h = H(); sw = null;
+    if (!h || h.S.tab !== 'money' || !M.ready || M.period === 'all' || (M.seg !== 'overview' && M.seg !== 'list')) return;
+    if (!document.getElementById('sheet').hidden || ev.touches.length !== 1) return;
+    if (ev.target.closest('.chips, input, select, textarea, .m-cpick, .tabs')) return;
+    sw = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    if (!sw) return;
+    const t = ev.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, quick = Date.now() - sw.t < 800;
+    sw = null;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const dir = dx > 0 ? -1 : 1;
+    shift(dir); rerender();
+    const app = document.getElementById('app');
+    app.classList.remove('m-swl', 'm-swr'); void app.offsetWidth; app.classList.add(dir > 0 ? 'm-swl' : 'm-swr');
+    setTimeout(() => app.classList.remove('m-swl', 'm-swr'), 300);
+  }, { passive: true });
+
   window.MONEY = { view, settingsCard, client: sbm };
 })();
