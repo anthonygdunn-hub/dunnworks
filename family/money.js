@@ -43,7 +43,8 @@
   const cat = (id) => M.d.categories.find((c) => c.id === id);
   const accName = (id) => (acc(id) || { name: 'Deleted account' }).name;
   const liveAccounts = () => M.d.accounts.filter((a) => !a.archived);
-  const cats = (kind) => M.d.categories.filter((c) => c.kind === kind && !c.archived);
+  const byName = (a, b) => a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' });
+  const cats = (kind) => M.d.categories.filter((c) => c.kind === kind && !c.archived).sort(byName);
   const ICONS = ['🛒', '🍔', '☕', '🍺', '⛽', '🚗', '🚆', '🅿️', '💡', '🔥', '💧', '📱', '🌐', '🏠', '🛠️', '🧸', '🎒', '👕', '🛍️', '💊', '💇', '🏋️', '⛳', '⚽', '🎬', '🎮', '📚', '🎁', '✈️', '🏖️', '🐾', '📺', '🎵', '🍷', '🚬', '💳', '🏦', '💵', '🐷', '💼', '👥', '👨‍👩‍👧‍👦', '🛡️', '🧾', '💷', '↩️', '❤️', '🏷️'];
   const COLS = ['#16938f', '#2f9e5b', '#5aa34a', '#3b7dd8', '#2bb0c9', '#6b6fd6', '#8a5cd6', '#e8546f', '#d6609c', '#d23c3c', '#f07b3f', '#f2b33d', '#a8763e', '#9a9fab'];
   const FREQ = { weekly: 'Every week', fortnightly: 'Every 2 weeks', fourweekly: 'Every 4 weeks', monthly: 'Every month', bimonthly: 'Every 2 months', quarterly: 'Every 3 months', halfyearly: 'Every 6 months', yearly: 'Every year' };
@@ -368,7 +369,7 @@
         ${rec.length ? rec.map((r) => { const c = r.kind === 'transfer' ? { icon: '⇄', colour: '#6b6fd6' } : cat(r.category_id) || { icon: '🔁', colour: '#9a9fab' }; return `<button class="row btnrow" data-mrec="${r.id}"><span class="m-ic sm" style="background:${esc(c.colour)}">${esc(c.icon)}</span><div class="grow"><div class="title">${esc(r.note)}${r.active ? '' : ' <span class="chip">Stopped</span>'}</div><div class="faint small">${FREQ[r.freq]}${r.active ? ' · next ' + fmtD(parse(r.next_on)) : ''}${r.remind ? ' · 🔔' : ''}</div></div><b class="${r.kind === 'income' ? 'm-pos' : ''}">${r.kind === 'income' ? '+' : ''}${gbp(r.amount)}</b></button>`; }).join('') : '<p class="empty">Nothing set to repeat yet. They post themselves on the day.</p>'}
         <button class="btn block ghost" style="margin-top:8px" data-mrec="">Add a repeat</button></div>
       <div class="card"><div class="card-h"><h2>Categories</h2></div>
-        <div class="m-catlist">${M.d.categories.map((c) => `<button class="m-catchip ${c.archived ? 'm-off' : ''}" data-mcate="${c.id}"><span class="m-ic xs" style="background:${esc(c.colour)}">${esc(c.icon)}</span>${esc(c.name)}${c.kind === 'income' ? ' <span class="faint">(in)</span>' : ''}</button>`).join('')}</div>
+        <div class="m-catlist">${M.d.categories.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'expense' ? -1 : 1) || byName(a, b)).map((c) => `<button class="m-catchip ${c.archived ? 'm-off' : ''}" data-mcate="${c.id}"><span class="m-ic xs" style="background:${esc(c.colour)}">${esc(c.icon)}</span>${esc(c.name)}${c.kind === 'income' ? ' <span class="faint">(in)</span>' : ''}</button>`).join('')}</div>
         <button class="btn block ghost" style="margin-top:10px" data-mcate="">Add a category</button></div>
       <div class="card"><h2>Phone alerts</h2>${pushHtml}</div>
       <div class="card"><h2>Export and backup</h2>
@@ -418,7 +419,7 @@
       <div class="m-amount m-k-${d.kind}">${amountBox(d.expr)}</div>
       <div class="m-pad">${['1', '2', '3', '+', '4', '5', '6', '−', '7', '8', '9', '×', '.', '0', '=', '÷'].map((k) => `<button type="button" data-mkey="${k}" class="${/[−+×÷=]/.test(k) ? 'm-op' : ''}">${k}</button>`).join('')}</div>
       ${d.kind === 'transfer' ? `<div class="f-row"><label class="f"><span>From</span><select name="account">${opts(d.account)}</select></label><label class="f"><span>To</span><select name="to">${opts(d.to, d.account)}</select></label></div>`
-        : `<div class="f-l">Category</div><div class="m-cpick">${list.map((c) => `<button type="button" data-mpick="${c.id}" aria-pressed="${d.cat === c.id}"><span class="m-ic" style="background:${esc(c.colour)}">${esc(c.icon)}</span><span>${esc(c.name)}</span></button>`).join('')}</div>
+        : `<label class="f"><span>Category</span><select name="cat" class="m-catsel"><option value="">Choose a category</option>${list.map((c) => `<option value="${c.id}" ${d.cat === c.id ? 'selected' : ''}>${esc(c.icon)}  ${esc(c.name)}</option>`).join('')}</select></label>
         <label class="f"><span>Account</span><select name="account">${opts(d.account)}</select></label>`}
       <label class="f"><span data-mstartlabel>${d.repeat && d.repeat !== 'none' ? 'Starts on' : 'Date'}</span><input type="date" name="date" value="${esc(d.date)}" required data-msched></label>
       ${schedHTML({ freq: d.repeat, weekdays: d.weekdays, until: d.until, remind_on: d.remind_on, start: d.date, rec: d.rec }, false)}
@@ -430,6 +431,7 @@
   function grabDraft() {
     const f = document.getElementById('m-tx'); if (!f || !M.draft) return;
     const v = (n) => (f.elements[n] ? f.elements[n].value : undefined);
+    if (v('cat') !== undefined) M.draft.cat = v('cat') || null;
     if (v('account') !== undefined) M.draft.account = v('account');
     if (v('to') !== undefined) M.draft.to = v('to');
     if (v('date') !== undefined) M.draft.date = v('date');
@@ -492,7 +494,7 @@
       <label class="f"><span>Type</span><select name="kind" id="mRecKind"><option value="expense" ${r.kind === 'expense' ? 'selected' : ''}>Bill or spend</option><option value="income" ${r.kind === 'income' ? 'selected' : ''}>Income</option><option value="transfer" ${r.kind === 'transfer' ? 'selected' : ''}>Move between accounts</option></select></label>
       <label class="f"><span>Name</span><input type="text" name="note" required maxlength="80" value="${esc(r.note)}" placeholder="e.g. Netflix, Rent, Salary"></label>
       <label class="f"><span>Amount (£)</span><input type="number" name="amount" step="0.01" min="0.01" required value="${r.amount ? +r.amount : ''}" inputmode="decimal"></label>
-      <label class="f m-notx"><span>Category</span><select name="category"><option value="">None</option>${M.d.categories.filter((c) => !c.archived).map((c) => `<option value="${c.id}" data-kind="${c.kind}" ${r.category_id === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}${c.kind === 'income' ? ' (in)' : ''}</option>`).join('')}</select></label>
+      <label class="f m-notx"><span>Category</span><select name="category"><option value="">None</option>${M.d.categories.filter((c) => !c.archived).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'expense' ? -1 : 1) || byName(a, b)).map((c) => `<option value="${c.id}" data-kind="${c.kind}" ${r.category_id === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}${c.kind === 'income' ? ' (in)' : ''}</option>`).join('')}</select></label>
       <div class="f-row"><label class="f"><span>${r.kind === 'transfer' ? 'From' : 'Account'}</span><select name="account">${ao(r.account_id)}</select></label>
         <label class="f m-tx-only" ${r.kind === 'transfer' ? '' : 'hidden'}><span>To</span><select name="to">${ao(r.to_account_id || (accs.find((a) => a.id !== r.account_id) || {}).id)}</select></label></div>
       <label class="f"><span>${id ? 'Next one on' : 'Starts on'}</span><input type="date" name="next_on" required value="${esc(r.next_on)}" data-msched></label>
