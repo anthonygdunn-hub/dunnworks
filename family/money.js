@@ -44,7 +44,7 @@
   const accName = (id) => (acc(id) || { name: 'Deleted account' }).name;
   const liveAccounts = () => M.d.accounts.filter((a) => !a.archived);
   const cats = (kind) => M.d.categories.filter((c) => c.kind === kind && !c.archived);
-  const ICONS = ['🛒', '🍔', '☕', '🍺', '⛽', '🚗', '🚆', '🅿️', '💡', '🔥', '💧', '📱', '🌐', '🏠', '🛠️', '🧸', '🎒', '👕', '🛍️', '💊', '💇', '🏋️', '⛳', '⚽', '🎬', '🎮', '📚', '🎁', '✈️', '🏖️', '🐾', '📺', '🎵', '🍷', '🚬', '💳', '🏦', '💵', '🐷', '💼', '🛡️', '🧾', '💷', '↩️', '❤️', '🏷️'];
+  const ICONS = ['🛒', '🍔', '☕', '🍺', '⛽', '🚗', '🚆', '🅿️', '💡', '🔥', '💧', '📱', '🌐', '🏠', '🛠️', '🧸', '🎒', '👕', '🛍️', '💊', '💇', '🏋️', '⛳', '⚽', '🎬', '🎮', '📚', '🎁', '✈️', '🏖️', '🐾', '📺', '🎵', '🍷', '🚬', '💳', '🏦', '💵', '🐷', '💼', '👥', '👨‍👩‍👧‍👦', '🛡️', '🧾', '💷', '↩️', '❤️', '🏷️'];
   const COLS = ['#16938f', '#2f9e5b', '#5aa34a', '#3b7dd8', '#2bb0c9', '#6b6fd6', '#8a5cd6', '#e8546f', '#d6609c', '#d23c3c', '#f07b3f', '#f2b33d', '#a8763e', '#9a9fab'];
   const FREQ = { weekly: 'Every week', fortnightly: 'Every 2 weeks', fourweekly: 'Every 4 weeks', monthly: 'Every month', bimonthly: 'Every 2 months', quarterly: 'Every 3 months', halfyearly: 'Every 6 months', yearly: 'Every year' };
   const WD = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
