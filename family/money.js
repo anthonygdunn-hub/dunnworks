@@ -18,7 +18,7 @@
     authView: 'signin', authErr: '', authMsg: '',
     seg: 'overview', period: lsGet('fam-money-period') || 'month', anchor: new Date(), acct: 'all', cat: null, q: '',
     d: { accounts: [], categories: [], budgets: [], recurring: [], tx: [] },
-    draft: null, push: { sub: null, budgets: true, bills: true, checked: false },
+    fold: new Set(), draft: null, push: { sub: null, budgets: true, bills: true, checked: false },
     users: null, restore: null
   };
 
@@ -233,18 +233,37 @@
       <div class="grow"><div class="title">${esc(t.note || c.name)}</div><div class="faint small">${t.note ? esc(c.name) + ' · ' : ''}${esc(accName(t.account_id))}${t.recurring_id ? ' · 🔁' : ''}</div></div>
       <b class="${sign > 0 ? 'm-pos' : sign < 0 ? '' : 'faint'}">${sign > 0 ? '+' : sign < 0 ? '−' : ''}${gbp(t.amount).replace('−', '')}</b></button>`;
   }
+  // Monefy-style grouped list: balance bar, then Income, then each category (biggest first), entries under each
   function vList() {
     let list = periodTx();
-    if (M.cat) list = list.filter((t) => (t.category_id || 'none') === M.cat && t.kind !== 'transfer');
     if (M.q) { const q = M.q.toLowerCase(); list = list.filter((t) => ((t.note || '') + ' ' + ((cat(t.category_id) || {}).name || '') + ' ' + accName(t.account_id)).toLowerCase().includes(q) || String(t.amount).includes(q)); }
     const t = totals(list);
-    const days = {}; list.forEach((x) => { (days[x.on_date] = days[x.on_date] || []).push(x); });
+    const groups = new Map();
+    const add = (key, meta, x) => { if (!groups.has(key)) groups.set(key, Object.assign({ key, items: [], total: 0 }, meta)); const g = groups.get(key); g.items.push(x); g.total += +x.amount; };
+    for (const x of list) {
+      if (x.kind === 'income') add('income', { name: 'Income', icon: '💰', colour: 'var(--green)', inc: true, order: 0 }, x);
+      else if (x.kind === 'expense') { const c = cat(x.category_id) || { name: 'No category', icon: '❔', colour: '#9a9fab' }; add('c:' + (x.category_id || 'none'), { name: c.name, icon: c.icon, colour: c.colour, order: 1 }, x); }
+      else add('move', { name: 'Moves between accounts', icon: '⇄', colour: '#6b6fd6', move: true, order: 2 }, x);
+    }
+    let gs = [...groups.values()].sort((a, b) => a.order - b.order || b.total - a.total);
+    if (M.cat) gs = gs.filter((g) => g.key === 'c:' + M.cat);
     const c = M.cat ? cat(M.cat) || { icon: '❔', name: 'No category' } : null;
-    return `<div class="add-row"><input type="text" id="mSearch" placeholder="Search notes, categories, amounts" value="${esc(M.q)}" autocomplete="off"></div>
+    const fmtShort = (d) => { const x = parse(d); return x.getDate() + ' ' + MON[x.getMonth()]; };
+    const money2 = (n, cls) => { const v = gbp(n).replace('−', '').split('.'); return `<span class="m-amt ${cls || ''}">${v[0]}<small>.${v[1]}</small></span>`; };
+    const entry = (x, g) => {
+      const mark = x.recurring_id ? `<span class="m-rep ${g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">🔁</span>` : `<span class="m-pip" style="background:${g.inc ? 'var(--green)' : g.move ? '#6b6fd6' : 'var(--pink)'}"></span>`;
+      const label = x.kind === 'transfer' ? (x.note || accName(x.account_id) + ' → ' + accName(x.to_account_id)) : x.note || (g.inc ? (cat(x.category_id) || {}).name || 'Income' : g.name);
+      return `<button class="m-entry" data-mtx="${x.id}">${mark}${money2(x.amount, 'faint-amt')}<span class="m-enote">${esc(label)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`;
+    };
+    return `<button class="m-balbar ${t.net < 0 ? 'neg' : ''}" data-m="period"><span>Balance</span>${t.net < 0 ? '−' : ''}${money2(t.net)}</button>
+      <div class="add-row m-search"><input type="text" id="mSearch" placeholder="Search" value="${esc(M.q)}" autocomplete="off"><button class="btn ghost sm" data-madd="transfer" aria-label="Move between accounts">⇄ Move</button></div>
       ${c ? `<div class="chips"><button class="chip m-on" data-mcatf="">${esc(c.icon)} ${esc(c.name)} ✕</button></div>` : ''}
-      <div class="m-sum m-sum-flat"><div><span>In</span><b class="m-pos">${gbp(t.inc)}</b></div><div><span>Out</span><b class="m-neg">${gbp(t.exp)}</b></div><div><span>${list.length} item${list.length === 1 ? '' : 's'}</span><b class="${t.net < 0 ? 'm-neg' : 'm-pos'}">${gbp(t.net, true)}</b></div></div>
-      ${Object.keys(days).length ? Object.entries(days).map(([d, xs]) => { const dt = totals(xs); return `<div class="m-dayh"><span>${d === todayS() ? 'Today' : d === iso(addDays(new Date(), -1)) ? 'Yesterday' : fmtD(parse(d))}</span><span>${dt.exp ? '−' + gbp(dt.exp) : ''}${dt.inc ? ' +' + gbp(dt.inc) : ''}</span></div><div class="card m-list">${xs.map(txRow).join('')}</div>`; }).join('') : '<div class="card"><p class="empty">Nothing here for this period.</p></div>'}
-      <button class="m-fab" data-madd="expense" aria-label="Add">＋</button>`;
+      ${gs.length ? `<div class="card m-groups">${gs.map((g) => { const open = !M.fold.has(g.key); return `<div class="m-group">
+        <button class="m-ghead" data-mfold="${esc(g.key)}" aria-expanded="${open}"><span class="m-chev">${open ? '⌃' : '⌄'}</span><span class="m-ic sm" style="background:${g.colour}">${esc(g.icon)}</span>
+          <span class="m-gname">${esc(g.name)}</span><span class="m-badge">${g.items.length}</span><span class="m-gtot ${g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">${money2(g.total)}</span></button>
+        ${open ? `<div class="m-gitems">${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
+        : '<div class="card"><p class="empty">Nothing here for this period. Tap − or + to add something.</p></div>'}
+      <div class="m-dock"><button class="m-circ m-circ-minus" data-madd="expense" aria-label="Add a spend">−</button><button class="m-circ m-circ-plus" data-madd="income" aria-label="Add income">+</button></div>`;
   }
 
   function bar(pct) { const p = Math.min(pct, 100); return `<div class="m-bar"><i style="width:${p}%;background:${pct >= 100 ? 'var(--red)' : pct >= 80 ? 'var(--gold)' : 'var(--green)'}"></i></div>`; }
@@ -469,10 +488,11 @@
 
   // ------------------------------------------------------------------ events
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-m],[data-mseg],[data-mshift],[data-macct],[data-madd],[data-mtx],[data-mkind],[data-mkey],[data-mpick],[data-macc],[data-mcate],[data-mbud],[data-mrec],[data-mcatf],[data-mper],[data-mauth],[data-mdeluser]');
+    const t = ev.target.closest('[data-m],[data-mseg],[data-mshift],[data-macct],[data-madd],[data-mtx],[data-mkind],[data-mkey],[data-mpick],[data-macc],[data-mcate],[data-mbud],[data-mrec],[data-mcatf],[data-mper],[data-mauth],[data-mdeluser],[data-mfold]');
     if (!t) return;
     ev.stopImmediatePropagation(); ev.preventDefault();
     const d = t.dataset;
+    if (d.mfold) { if (M.fold.has(d.mfold)) M.fold.delete(d.mfold); else M.fold.add(d.mfold); rerender(); return; }
     if (d.mseg) { M.seg = d.mseg; rerender(); window.scrollTo(0, 0); return; }
     if (d.mshift) { shift(+d.mshift); rerender(); return; }
     if (d.macct) { M.acct = d.macct; rerender(); return; }
