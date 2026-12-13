@@ -262,10 +262,14 @@
       else if (x.kind === 'expense') { const c = cat(x.category_id) || { name: 'No category', icon: '❔', colour: '#9a9fab' }; add('c:' + (x.category_id || 'none'), { name: c.name, icon: c.icon, colour: c.colour, order: 1 }, x); }
       else add('move', { name: 'Moves between accounts', icon: '⇄', colour: '#6b6fd6', move: true, order: 2 }, x);
     }
-    let gs = [...groups.values()].sort((a, b) => a.order - b.order || b.total - a.total);
+    let gs = [...groups.values()];
     if (M.cat) gs = gs.filter((g) => g.key === 'c:' + M.cat);
-    let up = M.q || M.cat ? [] : upcoming();
-    if (up.length) { const ut = totals(up); gs.unshift({ key: 'upcoming', name: 'Coming up', icon: '📅', colour: 'var(--soft)', items: up, total: Math.abs(ut.net), up: true, sign: ut.net, order: -1 }); }
+    const up = M.q || M.cat ? [] : upcoming(), ut = totals(up);
+    if (up.length) gs.push({ key: 'upcoming', name: 'Coming up', icon: '📅', colour: 'var(--soft)', items: up, total: Math.abs(ut.net), up: true, sign: ut.net });
+    // biggest first: groups by total, entries by amount
+    gs.sort((a, b) => b.total - a.total);
+    gs.forEach((g) => g.items.sort((a, b) => b.amount - a.amount || b.on_date.localeCompare(a.on_date)));
+    const bal = t.net + ut.net;
     const c = M.cat ? cat(M.cat) || { icon: '❔', name: 'No category' } : null;
     const fmtShort = (d) => { const x = parse(d); return x.getDate() + ' ' + MON[x.getMonth()]; };
     const money2 = (n, cls) => { const v = gbp(n).replace('−', '').split('.'); return `<span class="m-amt ${cls || ''}">${v[0]}<small>.${v[1]}</small></span>`; };
@@ -275,13 +279,13 @@
       if (x.rec) { const inc = x.kind === 'income'; return `<button class="m-entry m-upc" data-mrec="${x.rec}"><span class="m-rep">🔁</span>${money2(x.amount, inc ? 'm-pos' : '')}<span class="m-enote">${esc(x.note)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`; }
       return `<button class="m-entry" data-mtx="${x.id}">${mark}${money2(x.amount, 'faint-amt')}<span class="m-enote">${esc(label)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`;
     };
-    return `<button class="m-balbar ${t.net < 0 ? 'neg' : ''}" data-m="period"><span>Balance</span>${t.net < 0 ? '−' : ''}${money2(t.net)}</button>
+    return `<button class="m-balbar ${bal < 0 ? 'neg' : ''}" data-m="period"><span>Balance</span>${bal < 0 ? '−' : ''}${money2(bal)}${up.length ? `<em>${gbp(Math.abs(t.net))} so far ${ut.net >= 0 ? '+' : '−'} ${gbp(Math.abs(ut.net))} coming up</em>` : ''}</button>
       <div class="add-row m-search"><input type="text" id="mSearch" placeholder="Search" value="${esc(M.q)}" autocomplete="off"><button class="btn ghost sm" data-madd="transfer" aria-label="Move between accounts">⇄ Move</button></div>
       ${c ? `<div class="chips"><button class="chip m-on" data-mcatf="">${esc(c.icon)} ${esc(c.name)} ✕</button></div>` : ''}
       ${gs.length ? `<div class="card m-groups">${gs.map((g) => { const open = !M.fold.has(g.key); return `<div class="m-group">
         <button class="m-ghead" data-mfold="${esc(g.key)}" aria-expanded="${open}"><span class="m-chev">${open ? '⌃' : '⌄'}</span><span class="m-ic sm" style="background:${g.colour}">${esc(g.icon)}</span>
           <span class="m-gname">${esc(g.name)}</span><span class="m-badge">${g.items.length}</span><span class="m-gtot ${g.up ? (g.sign >= 0 ? 'm-pos' : 'm-neg') : g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">${g.up ? (g.sign >= 0 ? '+' : '−') : ''}${money2(g.total)}</span></button>
-        ${open ? `<div class="m-gitems">${g.up ? '<p class="faint small" style="margin:0 0 4px">Added automatically on the day. Not in your balance yet. Tap one to change the repeat.</p>' : ''}${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
+        ${open ? `<div class="m-gitems">${g.up ? '<p class="faint small" style="margin:0 0 4px">Added to your accounts automatically on the day. Tap one to change the repeat.</p>' : ''}${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
         : '<div class="card"><p class="empty">Nothing here for this period. Tap − or + to add something.</p></div>'}
       <div class="m-dock"><button class="m-circ m-circ-minus" data-madd="expense" aria-label="Add a spend">−</button><button class="m-circ m-circ-plus" data-madd="income" aria-label="Add income">+</button></div>`;
   }

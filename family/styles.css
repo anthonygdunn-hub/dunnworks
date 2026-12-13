@@ -347,3 +347,5 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .m-upc { opacity: .62; }
 .m-upc .m-enote { font-style: italic; }
 .m-upline { width: 100%; text-align: left; border: 1px dashed var(--line); background: var(--card); margin-bottom: 12px; }
+.m-balbar { flex-wrap: wrap; }
+.m-balbar em { flex-basis: 100%; text-align: center; font: 500 13px Inter, sans-serif; font-style: normal; opacity: .85; margin-top: -4px; }
