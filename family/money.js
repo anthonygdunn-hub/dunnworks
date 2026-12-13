@@ -81,6 +81,22 @@
   }
   const inAcct = (t) => M.acct === 'all' || t.account_id === M.acct || t.to_account_id === M.acct;
   function periodTx() { const r = range(); return M.d.tx.filter((t) => t.on_date >= r.from && t.on_date <= r.to && inAcct(t)); }
+  // repeats that haven't happened yet, shown ahead of time (not counted in balances)
+  function upcoming() {
+    const r = range(), today = todayS(), out = [];
+    for (const x of M.d.recurring) {
+      if (!x.active || (M.acct !== 'all' && x.account_id !== M.acct && x.to_account_id !== M.acct)) continue;
+      let d = parse(x.next_on), n = 0;
+      while (n++ < 400) {
+        const ds = iso(d);
+        if (ds > r.to || (x.until_on && ds > x.until_on)) break;
+        if (ds >= r.from && ds > today) out.push({ id: 'p:' + x.id + ':' + ds, rec: x.id, kind: x.kind, amount: x.amount, category_id: x.category_id, account_id: x.account_id, to_account_id: x.to_account_id, note: x.note, on_date: ds });
+        if (M.period === 'all' && ds > iso(addDays(new Date(), 366))) break;
+        d = nextDate(x.freq, d, x.anchor_day);
+      }
+    }
+    return out.sort((a, b) => a.on_date.localeCompare(b.on_date));
+  }
   function totals(list) {
     let inc = 0, exp = 0;
     for (const t of list) {
@@ -221,6 +237,7 @@
         <div class="m-sum"><div><span>Money in</span><b class="m-pos">${gbp(t.inc)}</b></div><div><span>Money out</span><b class="m-neg">${gbp(t.exp)}</b></div><div><span>Difference</span><b class="${t.net < 0 ? 'm-neg' : 'm-pos'}">${gbp(t.net, true)}</b></div></div>
         ${top.length ? `<div class="m-top">${top.map(([id, v]) => { const c = cat(id) || { icon: '❔', name: 'No category', colour: '#9a9fab' }; return `<button class="m-toprow" data-mcatf="${esc(id)}"><span class="dot sm" style="background:${esc(c.colour)}"></span><span class="grow">${esc(c.icon)} ${esc(c.name)}</span><span class="faint small">${Math.round(v / dn.total * 100)}%</span><b>${gbp(v)}</b></button>`; }).join('')}</div>` : '<p class="muted" style="text-align:center;margin:6px 0 0">Nothing spent in this period yet.</p>'}
       </div>
+      ${(() => { const u = upcoming(); if (!u.length) return ''; const ut = totals(u); return `<button class="alert m-upline" data-mseg="list"><span class="ic">📅</span><span><b>Coming up in ${esc(range().label)}</b>${u.length} repeat${u.length === 1 ? '' : 's'}${ut.inc ? ' · in ' + gbp(ut.inc) : ''}${ut.exp ? ' · out ' + gbp(ut.exp) : ''}</span></button>`; })()}
       <div class="m-actions"><button class="m-big m-minus" data-madd="expense">−<span>Spend</span></button><button class="m-big m-plus" data-madd="income">+<span>Income</span></button><button class="m-big m-move" data-madd="transfer">⇄<span>Move</span></button></div>
       <div class="section-title">Tap a category to add a spend</div><div class="m-tiles">${tiles}</div>
       <div class="card m-balance"><span>${M.acct === 'all' ? 'Balance across all accounts' : esc(accName(M.acct)) + ' balance'}</span><b class="${bal < 0 ? 'm-neg' : ''}">${gbp(bal)}</b></div>`;
@@ -247,12 +264,15 @@
     }
     let gs = [...groups.values()].sort((a, b) => a.order - b.order || b.total - a.total);
     if (M.cat) gs = gs.filter((g) => g.key === 'c:' + M.cat);
+    let up = M.q || M.cat ? [] : upcoming();
+    if (up.length) { const ut = totals(up); gs.unshift({ key: 'upcoming', name: 'Coming up', icon: '📅', colour: 'var(--soft)', items: up, total: Math.abs(ut.net), up: true, sign: ut.net, order: -1 }); }
     const c = M.cat ? cat(M.cat) || { icon: '❔', name: 'No category' } : null;
     const fmtShort = (d) => { const x = parse(d); return x.getDate() + ' ' + MON[x.getMonth()]; };
     const money2 = (n, cls) => { const v = gbp(n).replace('−', '').split('.'); return `<span class="m-amt ${cls || ''}">${v[0]}<small>.${v[1]}</small></span>`; };
     const entry = (x, g) => {
       const mark = x.recurring_id ? `<span class="m-rep ${g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">🔁</span>` : `<span class="m-pip" style="background:${g.inc ? 'var(--green)' : g.move ? '#6b6fd6' : 'var(--pink)'}"></span>`;
       const label = x.kind === 'transfer' ? (x.note || accName(x.account_id) + ' → ' + accName(x.to_account_id)) : x.note || (g.inc ? (cat(x.category_id) || {}).name || 'Income' : g.name);
+      if (x.rec) { const inc = x.kind === 'income'; return `<button class="m-entry m-upc" data-mrec="${x.rec}"><span class="m-rep">🔁</span>${money2(x.amount, inc ? 'm-pos' : '')}<span class="m-enote">${esc(x.note)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`; }
       return `<button class="m-entry" data-mtx="${x.id}">${mark}${money2(x.amount, 'faint-amt')}<span class="m-enote">${esc(label)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`;
     };
     return `<button class="m-balbar ${t.net < 0 ? 'neg' : ''}" data-m="period"><span>Balance</span>${t.net < 0 ? '−' : ''}${money2(t.net)}</button>
@@ -260,8 +280,8 @@
       ${c ? `<div class="chips"><button class="chip m-on" data-mcatf="">${esc(c.icon)} ${esc(c.name)} ✕</button></div>` : ''}
       ${gs.length ? `<div class="card m-groups">${gs.map((g) => { const open = !M.fold.has(g.key); return `<div class="m-group">
         <button class="m-ghead" data-mfold="${esc(g.key)}" aria-expanded="${open}"><span class="m-chev">${open ? '⌃' : '⌄'}</span><span class="m-ic sm" style="background:${g.colour}">${esc(g.icon)}</span>
-          <span class="m-gname">${esc(g.name)}</span><span class="m-badge">${g.items.length}</span><span class="m-gtot ${g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">${money2(g.total)}</span></button>
-        ${open ? `<div class="m-gitems">${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
+          <span class="m-gname">${esc(g.name)}</span><span class="m-badge">${g.items.length}</span><span class="m-gtot ${g.up ? (g.sign >= 0 ? 'm-pos' : 'm-neg') : g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">${g.up ? (g.sign >= 0 ? '+' : '−') : ''}${money2(g.total)}</span></button>
+        ${open ? `<div class="m-gitems">${g.up ? '<p class="faint small" style="margin:0 0 4px">Added automatically on the day. Not in your balance yet. Tap one to change the repeat.</p>' : ''}${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
         : '<div class="card"><p class="empty">Nothing here for this period. Tap − or + to add something.</p></div>'}
       <div class="m-dock"><button class="m-circ m-circ-minus" data-madd="expense" aria-label="Add a spend">−</button><button class="m-circ m-circ-plus" data-madd="income" aria-label="Add income">+</button></div>`;
   }
@@ -312,7 +332,8 @@
     const t = id ? M.d.tx.find((x) => x.id === id) : null;
     const lastAcc = lsGet('fam-money-acc');
     const defAcc = (acc(lastAcc) && !acc(lastAcc).archived ? lastAcc : (liveAccounts()[0] || {}).id) || '';
-    M.draft = t ? { id: t.id, kind: t.kind, expr: String(+t.amount), cat: t.category_id, account: t.account_id, to: t.to_account_id, date: t.on_date, note: t.note || '', repeat: 'none', rec: t.recurring_id }
+    M.draft = t ? { id: t.id, kind: t.kind, expr: String(+t.amount), cat: t.category_id, account: t.account_id, to: t.to_account_id, date: t.on_date, note: t.note || '', rec: t.recurring_id,
+        repeat: (() => { const r = M.d.recurring.find((x) => x.id === t.recurring_id); return r && r.active ? r.freq : 'none'; })(), future: true }
       : { id: null, kind: kind || 'expense', expr: '', cat: catId || null, account: M.acct !== 'all' ? M.acct : defAcc, to: '', date: M.period === 'day' ? iso(M.anchor) : todayS(), note: '', repeat: 'none' };
     if (!t && M.draft.kind === 'transfer') M.draft.to = (liveAccounts().find((a) => a.id !== M.draft.account) || {}).id || '';
     drawTx();
@@ -346,7 +367,9 @@
         : `<div class="f-l">Category</div><div class="m-cpick">${list.map((c) => `<button type="button" data-mpick="${c.id}" aria-pressed="${d.cat === c.id}"><span class="m-ic" style="background:${esc(c.colour)}">${esc(c.icon)}</span><span>${esc(c.name)}</span></button>`).join('')}</div>
         <label class="f"><span>Account</span><select name="account">${opts(d.account)}</select></label>`}
       <div class="f-row"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(d.date)}" required></label>
-        ${d.id ? (d.rec ? '<div class="f"><span class="f-l">Repeat</span><p class="small muted" style="margin:12px 0 0">🔁 From a repeat</p></div>' : '<div></div>') : `<label class="f"><span>Repeat</span><select name="repeat"><option value="none">Just once</option>${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${d.repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}</div>
+        <label class="f"><span>Repeat</span><select name="repeat"><option value="none">${d.rec ? 'Stop repeating' : 'Just once'}</option>${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${d.repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      ${d.rec && M.d.recurring.find((x) => x.id === d.rec) ? `<label class="switch">Also change the future repeats (amount, category, account, note)<input type="checkbox" name="future" ${d.future ? 'checked' : ''}></label>
+        <p class="small" style="margin:-4px 0 12px"><button type="button" class="link" data-mrec="${d.rec}">🔁 Edit the repeat itself (next date, end date, reminders)</button></p>` : ''}
       <label class="f"><span>Note</span><input type="text" name="note" maxlength="120" value="${esc(d.note)}" placeholder="${d.kind === 'income' ? 'e.g. December pay' : d.kind === 'transfer' ? 'e.g. Savings pot' : 'e.g. Tesco big shop'}"></label>
       <div class="sheet-actions">${d.id ? `<button type="button" class="btn danger" data-m="deltx">Delete</button>` : ''}<button class="btn ${d.kind === 'expense' ? 'pink' : ''}" type="submit">Save</button></div></form>`);
   }
@@ -358,6 +381,7 @@
     if (v('date') !== undefined) M.draft.date = v('date');
     if (v('note') !== undefined) M.draft.note = v('note');
     if (v('repeat') !== undefined) M.draft.repeat = v('repeat');
+    if (f.elements.future) M.draft.future = f.elements.future.checked;
   }
   function key(k) {
     const d = M.draft; let e = d.expr;
@@ -616,8 +640,29 @@
           if (d.kind === 'transfer' && (!d.to || d.to === d.account)) { toast('Pick two different accounts'); if (sub) sub.disabled = false; return; }
           const row = { kind: d.kind, amount, account_id: d.account, to_account_id: d.kind === 'transfer' ? d.to : null, category_id: d.kind === 'transfer' ? null : d.cat, on_date: d.date || todayS(), note: d.note.trim() || null };
           lsSet('fam-money-acc', d.account);
-          if (d.id) await run(sbm.from('fam_money_tx').update(row).eq('id', d.id), 'Saved');
-          else {
+          if (d.id) {
+            const r = d.rec ? M.d.recurring.find((x) => x.id === d.rec) : null;
+            const dt = parse(row.on_date);
+            if (r) {
+              const patch = {};
+              if (d.future) Object.assign(patch, { kind: row.kind, amount, account_id: row.account_id, to_account_id: row.to_account_id, category_id: row.category_id, note: (row.note || r.note).slice(0, 80) });
+              if (d.repeat === 'none') { if (r.active) patch.active = false; }
+              else if (d.repeat !== r.freq || !r.active) {
+                const last = M.d.tx.filter((x) => x.recurring_id === r.id && x.id !== d.id).map((x) => x.on_date).concat(row.on_date).sort().pop();
+                const anchor = dt.getDate();
+                Object.assign(patch, { freq: d.repeat, active: true, anchor_day: anchor, next_on: iso(nextDate(d.repeat, parse(last), anchor)) });
+              }
+              if (Object.keys(patch).length) await run(sbm.from('fam_money_recurring').update(patch).eq('id', r.id));
+              await run(sbm.from('fam_money_tx').update(row).eq('id', d.id), d.repeat === 'none' && r.active ? 'Saved. It won\'t repeat any more' : 'Saved');
+            } else if (d.repeat && d.repeat !== 'none') {
+              const nm = row.note || (d.kind === 'transfer' ? 'Move to ' + accName(d.to) : (cat(d.cat) || {}).name || 'Repeat');
+              const { data: rr, error } = await sbm.from('fam_money_recurring').insert({ kind: d.kind, amount, account_id: d.account, to_account_id: row.to_account_id, category_id: row.category_id, note: nm.slice(0, 80), freq: d.repeat, anchor_day: dt.getDate(), next_on: iso(nextDate(d.repeat, dt, dt.getDate())) }).select('id').single();
+              if (error) { toast('Could not save the repeat: ' + error.message); throw error; }
+              await run(sbm.from('fam_money_tx').update(Object.assign(row, { recurring_id: rr.id })).eq('id', d.id), 'Saved. It now repeats ' + FREQ[d.repeat].toLowerCase());
+            } else await run(sbm.from('fam_money_tx').update(row).eq('id', d.id), 'Saved');
+            const { data: n } = await sbm.rpc('fam_money_catchup'); if (n) toast(n + ' repeat' + (n > 1 ? 's' : '') + ' added up to today');
+            await load(['recurring']);
+          } else {
             let recId = null;
             if (d.repeat && d.repeat !== 'none') {
               const dt = parse(row.on_date), nm = row.note || (d.kind === 'transfer' ? 'Move to ' + accName(d.to) : (cat(d.cat) || {}).name || 'Repeat');
@@ -626,7 +671,7 @@
               recId = rr.id;
             }
             await run(sbm.from('fam_money_tx').insert(Object.assign(row, { recurring_id: recId })), d.kind === 'expense' ? 'Spend added' : d.kind === 'income' ? 'Income added' : 'Moved');
-            if (recId) await load(['recurring']);
+            if (recId) { const { data: n } = await sbm.rpc('fam_money_catchup'); if (n) toast(n + ' earlier repeat' + (n > 1 ? 's' : '') + ' added up to today'); await load(['recurring']); }
           }
           await load(['tx']); H().closeSheet();
           if (d.kind === 'expense' && M.d.budgets.length) fn({ kind: 'check' }).catch(() => {});

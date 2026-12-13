@@ -343,3 +343,7 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .m-abtns { display: flex; gap: 6px; flex: none; }
 .m-del, .m-clr { border: 0; background: var(--line); color: var(--soft); border-radius: 12px; height: 40px; padding: 0 12px; font: 600 15px Inter, sans-serif; }
 .m-del { font-size: 20px; }
+/* Money: upcoming repeats */
+.m-upc { opacity: .62; }
+.m-upc .m-enote { font-style: italic; }
+.m-upline { width: 100%; text-align: left; border: 1px dashed var(--line); background: var(--card); margin-bottom: 12px; }
