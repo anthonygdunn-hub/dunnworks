@@ -130,7 +130,9 @@
     M.anchor = a;
   }
   const inAcct = (t) => M.acct === 'all' || t.account_id === M.acct || t.to_account_id === M.acct;
-  function periodTx() { const r = range(); return M.d.tx.filter((t) => t.on_date >= r.from && t.on_date <= r.to && inAcct(t)); }
+  function realTx() { const r = range(); return M.d.tx.filter((t) => t.on_date >= r.from && t.on_date <= r.to && inAcct(t)); }
+  // every month shows its own income and bills: real entries plus repeats still to come (marked 🔁)
+  function periodTx() { return realTx().concat(upcoming()); }
   // repeats that haven't happened yet, shown ahead of time (not counted in balances)
   function upcoming() {
     const r = range(), today = todayS(), out = [];
@@ -287,7 +289,6 @@
         <div class="m-sum"><div><span>Money in</span><b class="m-pos">${gbp(t.inc)}</b></div><div><span>Money out</span><b class="m-neg">${gbp(t.exp)}</b></div><div><span>Difference</span><b class="${t.net < 0 ? 'm-neg' : 'm-pos'}">${gbp(t.net, true)}</b></div></div>
         ${top.length ? `<div class="m-top">${top.map(([id, v]) => { const c = cat(id) || { icon: '❔', name: 'No category', colour: '#9a9fab' }; return `<button class="m-toprow" data-mcatf="${esc(id)}"><span class="dot sm" style="background:${esc(c.colour)}"></span><span class="grow">${esc(c.icon)} ${esc(c.name)}</span><span class="faint small">${Math.round(v / dn.total * 100)}%</span><b>${gbp(v)}</b></button>`; }).join('')}</div>` : '<p class="muted" style="text-align:center;margin:6px 0 0">Nothing spent in this period yet.</p>'}
       </div>
-      ${(() => { const u = upcoming(); if (!u.length) return ''; const ut = totals(u); return `<button class="alert m-upline" data-mseg="list"><span class="ic">📅</span><span><b>Coming up in ${esc(range().label)}</b>${u.length} repeat${u.length === 1 ? '' : 's'}${ut.inc ? ' · in ' + gbp(ut.inc) : ''}${ut.exp ? ' · out ' + gbp(ut.exp) : ''}</span></button>`; })()}
       <div class="m-actions"><button class="m-big m-minus" data-madd="expense">−<span>Spend</span></button><button class="m-big m-plus" data-madd="income">+<span>Income</span></button><button class="m-big m-move" data-madd="transfer">⇄<span>Move</span></button></div>
       <div class="section-title">Tap a category to add a spend</div><div class="m-tiles">${tiles}</div>
       <div class="card m-balance"><span>${M.acct === 'all' ? 'Balance across all accounts' : esc(accName(M.acct)) + ' balance'}</span><b class="${bal < 0 ? 'm-neg' : ''}">${gbp(bal)}</b></div>`;
@@ -296,8 +297,8 @@
   function txRow(t) {
     const c = t.kind === 'transfer' ? { icon: '⇄', name: 'Move to ' + accName(t.to_account_id), colour: '#6b6fd6' } : cat(t.category_id) || { icon: '❔', name: 'No category', colour: '#9a9fab' };
     const sign = t.kind === 'income' || (t.kind === 'transfer' && M.acct !== 'all' && t.to_account_id === M.acct) ? 1 : t.kind === 'transfer' && M.acct === 'all' ? 0 : -1;
-    return `<button class="row btnrow" data-mtx="${t.id}"><span class="m-ic sm" style="background:${esc(c.colour)}">${esc(c.icon)}</span>
-      <div class="grow"><div class="title">${esc(t.note || c.name)}</div><div class="faint small">${t.note ? esc(c.name) + ' · ' : ''}${esc(accName(t.account_id))}${t.recurring_id ? ' · 🔁' : ''}</div></div>
+    return `<button class="row btnrow" ${t.rec ? `data-mrec="${t.rec}"` : `data-mtx="${t.id}"`}><span class="m-ic sm" style="background:${esc(c.colour)}">${esc(c.icon)}</span>
+      <div class="grow"><div class="title">${esc(t.note || c.name)}</div><div class="faint small">${t.note ? esc(c.name) + ' · ' : ''}${esc(accName(t.account_id))}${t.recurring_id || t.rec ? ' · 🔁' : ''}</div></div>
       <b class="${sign > 0 ? 'm-pos' : sign < 0 ? '' : 'faint'}">${sign > 0 ? '+' : sign < 0 ? '−' : ''}${gbp(t.amount).replace('−', '')}</b></button>`;
   }
   // Monefy-style grouped list: balance bar, then Income, then each category (biggest first), entries under each
@@ -314,28 +315,25 @@
     }
     let gs = [...groups.values()];
     if (M.cat) gs = gs.filter((g) => g.key === 'c:' + M.cat);
-    const up = M.q || M.cat ? [] : upcoming(), ut = totals(up);
-    if (up.length) gs.push({ key: 'upcoming', name: 'Coming up', icon: '📅', colour: 'var(--soft)', items: up, total: Math.abs(ut.net), up: true, sign: ut.net });
     // biggest first: groups by total, entries by amount
     gs.sort((a, b) => b.total - a.total);
     gs.forEach((g) => g.items.sort((a, b) => b.amount - a.amount || b.on_date.localeCompare(a.on_date)));
-    const bal = t.net + ut.net;
+    const bal = t.net;
     const c = M.cat ? cat(M.cat) || { icon: '❔', name: 'No category' } : null;
     const fmtShort = (d) => { const x = parse(d); return x.getDate() + ' ' + MON[x.getMonth()]; };
     const money2 = (n, cls) => { const v = gbp(n).replace('−', '').split('.'); return `<span class="m-amt ${cls || ''}">${v[0]}<small>.${v[1]}</small></span>`; };
     const entry = (x, g) => {
-      const mark = x.recurring_id ? `<span class="m-rep ${g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">🔁</span>` : `<span class="m-pip" style="background:${g.inc ? 'var(--green)' : g.move ? '#6b6fd6' : 'var(--pink)'}"></span>`;
+      const mark = x.recurring_id || x.rec ? `<span class="m-rep ${g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">🔁</span>` : `<span class="m-pip" style="background:${g.inc ? 'var(--green)' : g.move ? '#6b6fd6' : 'var(--pink)'}"></span>`;
       const label = x.kind === 'transfer' ? (x.note || accName(x.account_id) + ' → ' + accName(x.to_account_id)) : x.note || (g.inc ? (cat(x.category_id) || {}).name || 'Income' : g.name);
-      if (x.rec) { const inc = x.kind === 'income'; return `<button class="m-entry m-upc" data-mrec="${x.rec}"><span class="m-rep">🔁</span>${money2(x.amount, inc ? 'm-pos' : '')}<span class="m-enote">${esc(x.note)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`; }
-      return `<button class="m-entry" data-mtx="${x.id}">${mark}${money2(x.amount, 'faint-amt')}<span class="m-enote">${esc(label)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`;
+      return `<button class="m-entry" ${x.rec ? `data-mrec="${x.rec}"` : `data-mtx="${x.id}"`}>${mark}${money2(x.amount, 'faint-amt')}<span class="m-enote">${esc(label)}</span><span class="m-edate">${fmtShort(x.on_date)}</span></button>`;
     };
-    return `<button class="m-balbar ${bal < 0 ? 'neg' : ''}" data-m="period"><span>Balance</span>${bal < 0 ? '−' : ''}${money2(bal)}${up.length ? `<em>${gbp(Math.abs(t.net))} so far ${ut.net >= 0 ? '+' : '−'} ${gbp(Math.abs(ut.net))} coming up</em>` : ''}</button>
+    return `<button class="m-balbar ${bal < 0 ? 'neg' : ''}" data-m="period"><span>Balance</span>${bal < 0 ? '−' : ''}${money2(bal)}</button>
       <div class="add-row m-search"><input type="text" id="mSearch" placeholder="Search" value="${esc(M.q)}" autocomplete="off"><button class="btn ghost sm" data-madd="transfer" aria-label="Move between accounts">⇄ Move</button></div>
       ${c ? `<div class="chips"><button class="chip m-on" data-mcatf="">${esc(c.icon)} ${esc(c.name)} ✕</button></div>` : ''}
       ${gs.length ? `<div class="card m-groups">${gs.map((g) => { const open = !M.fold.has(g.key); return `<div class="m-group">
         <button class="m-ghead" data-mfold="${esc(g.key)}" aria-expanded="${open}"><span class="m-chev">${open ? '⌃' : '⌄'}</span><span class="m-ic sm" style="background:${g.colour}">${esc(g.icon)}</span>
           <span class="m-gname">${esc(g.name)}</span><span class="m-badge">${g.items.length}</span><span class="m-gtot ${g.up ? (g.sign >= 0 ? 'm-pos' : 'm-neg') : g.inc ? 'm-pos' : g.move ? '' : 'm-neg'}">${g.up ? (g.sign >= 0 ? '+' : '−') : ''}${money2(g.total)}</span></button>
-        ${open ? `<div class="m-gitems">${g.up ? '<p class="faint small" style="margin:0 0 4px">Added to your accounts automatically on the day. Tap one to change the repeat.</p>' : ''}${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
+        ${open ? `<div class="m-gitems">${g.items.map((x) => entry(x, g)).join('')}</div>` : ''}</div>`; }).join('')}</div>`
         : '<div class="card"><p class="empty">Nothing here for this period. Tap − or + to add something.</p></div>'}
       <div class="m-dock"><button class="m-circ m-circ-minus" data-madd="expense" aria-label="Add a spend">−</button><button class="m-circ m-circ-plus" data-madd="income" aria-label="Add income">+</button></div>`;
   }
@@ -637,7 +635,7 @@
       case 'delcat2': await run(sbm.from('fam_money_categories').delete().eq('id', M.pending), 'Category deleted'); await load(); H().closeSheet(); return;
       case 'delbud': await run(sbm.from('fam_money_budgets').delete().eq('id', document.getElementById('m-bud').dataset.id), 'Budget removed'); await load(['budgets']); H().closeSheet(); return;
       case 'delrec': await run(sbm.from('fam_money_recurring').delete().eq('id', document.getElementById('m-rec').dataset.id), 'Repeat deleted. Past entries are kept'); await load(['recurring', 'tx']); H().closeSheet(); return;
-      case 'csvperiod': return csv(periodTx(), range().label);
+      case 'csvperiod': return csv(realTx(), range().label);
       case 'csvall': return csv(M.d.tx, 'everything ' + todayS());
       case 'backup': return backup();
       case 'restore2': return restore();
