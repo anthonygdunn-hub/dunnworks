@@ -192,7 +192,7 @@
     if (same) window.scrollTo(0, y); render.last = S.tab + (S.sub || '');
   }
   function tabBar() {
-    const t = [['today', 'Today', ICON.today], ['cal', 'Calendar', ICON.cal], ['food', 'Food', ICON.food], ['kids', 'Kids', ICON.kids], ['money', 'Money', ICON.money], ['home', 'Home', ICON.home]];
+    const t = [['today', 'Today', ICON.today], ['cal', 'Calendar', ICON.cal], ['food', 'Food', ICON.food], ['kids', 'Kids', ICON.kids], ['money', 'Money', ICON.money], ['home', 'More', ICON.home]];
     return `<div class="tabs"><div class="tabs-brand"><img src="icons/icon-192-v2.png" alt="" width="36" height="36"><b>Dunn Hub</b></div><nav>${t.map(([id, l, ic]) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${ic}${l}</button>`).join('')}</nav></div>`;
   }
   function header(title, sub) {
@@ -734,8 +734,8 @@
     ['settings', '⚙️', 'Settings', () => 'People, logins, Google']
   ];
   function vHome() {
-    if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}Home</button>` + ({ shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
-    return header('Home') + `<div class="tiles">${HOME.map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
+    if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}More</button>` + ({ shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
+    return header('More') + `<div class="tiles">${HOME.map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
   }
   function listCard(title, addAttr, items, emptyMsg) {
     return `<div class="card-h"><h1>${title}</h1><button class="btn sm" ${addAttr}>＋ Add</button></div><div class="card">${items.length ? items.join('') : `<div class="empty">${emptyMsg}</div>`}</div>`;
