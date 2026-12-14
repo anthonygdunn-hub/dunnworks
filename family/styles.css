@@ -362,3 +362,78 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 @keyframes m-inr { from { transform: translateX(-28px); opacity: .4; } to { transform: none; opacity: 1; } }
 #app.m-swl .m-period ~ * { animation: m-inl .22s ease-out; }
 #app.m-swr .m-period ~ * { animation: m-inr .22s ease-out; }
+
+/* ---------------------------------------------------------------- Wide screens: laptop and kitchen tablet
+ * Phones keep the single column. From 820px (iPad portrait and up) the hub uses the whole window;
+ * from 1100px the tab bar moves to a sidebar on the left. */
+.tabs-brand { display: none; }
+@media (min-width: 820px) {
+  .app { max-width: 1320px; padding: 28px 32px calc(var(--safe-b) + 100px); }
+  .app[data-sub]:not([data-sub=""]) { max-width: 860px; }
+  .tabs nav { max-width: 760px; }
+  .fab, .m-fab { right: max(32px, calc(50% - 628px)); }
+  h1 { font-size: 34px; }
+
+  /* pop-up forms sit in the middle rather than sliding up from the bottom */
+  .sheet { align-items: center; padding: 24px; }
+  .sheet-card { max-width: 620px; max-height: 88dvh; border-radius: 24px; padding: 18px 24px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .sheet-card::before { display: none; }
+
+  /* Today: calendar on the left, food, kids and lists on the right */
+  .dash { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 28px; align-items: start; }
+  .dash-side > .section-title:first-child, .dash-main > .section-title:first-child { margin-top: 0; }
+  .dash-main > .alert:first-child ~ .section-title:first-of-type { margin-top: 22px; }
+
+  /* Calendar */
+  .week-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .week-cols .day { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 10px 6px; margin: 0; box-shadow: var(--shadow); }
+  .week-cols .ev { background: var(--bg); }
+  .week-cols .ev.school { background: var(--gold-wash); } .week-cols .ev.bday { background: var(--pink-wash); }
+  .cal-split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .cal-split .month { margin: 0; padding: 12px 10px; }
+  .mcell { min-height: 96px; }
+  .mcell i { font-size: 11px; padding: 2px 4px; }
+  .mnum { font-size: 14px; }
+  .mhead span { font-size: 12px; }
+
+  /* Food */
+  .shop-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+  .shop-split > .card:only-child { grid-column: 1 / -1; }
+  .trolley .card-h { margin-top: 0; }
+  .meal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  .meal-grid .meal-card { margin: 0; }
+
+  /* Kids: tick chart on the left, rewards and stars on the right */
+  .kids-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .week-grid { grid-template-columns: minmax(0, 1fr) repeat(7, 40px); gap: 8px 6px; }
+  .week-grid .tick { width: 36px; height: 36px; justify-self: center; }
+
+  /* Home tiles */
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+
+  /* Money: chart beside the quick-add tiles */
+  .m-wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .m-wide > .m-hero { margin: 0; }
+  .m-ring { width: 260px; }
+  .m-tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .m-groups, .m-balbar { max-width: 860px; margin-left: auto; margin-right: auto; }
+  .m-groups { margin-bottom: 120px; }
+}
+
+/* Laptop: tab bar becomes a sidebar */
+@media (min-width: 1100px) {
+  body:has(.tabs) { padding-left: 216px; }
+  .tabs { top: 0; right: auto; width: 216px; flex-direction: column; justify-content: flex-start; border-top: 0; border-right: 1px solid var(--line); padding: 24px 14px; background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .tabs-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 24px; }
+  .tabs-brand img { border-radius: 10px; }
+  .tabs-brand b { font: 800 20px 'Bricolage Grotesque', Inter, sans-serif; }
+  .tabs nav { flex-direction: column; gap: 4px; max-width: none; }
+  .tabs button { flex: none; flex-direction: row; gap: 12px; padding: 11px 12px; border-radius: 12px; font-size: 15px; color: var(--soft); }
+  .tabs button:hover { background: var(--bg); color: var(--ink); }
+  .tabs button[aria-current="page"] { background: var(--teal-wash); color: var(--teal-ink); }
+  .app { padding-bottom: 48px; }
+  .fab, .m-fab { right: max(32px, calc((100% - 216px) / 2 - 628px)); bottom: 32px; }
+  body:has(.tabs) .m-dock { left: 216px; bottom: 28px; }
+  body:has(.tabs) .toast { bottom: 32px; margin-left: 108px; }
+  .shift-bar { bottom: 0; }
+}

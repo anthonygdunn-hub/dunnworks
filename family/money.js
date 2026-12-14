@@ -284,14 +284,14 @@
     const warn = budgetRows().filter((x) => x.pct >= 80).slice(0, 3).map((x) => `<button class="alert ${x.pct >= 100 ? 'bad' : 'warn'}" data-mseg="budgets"><span class="ic">${x.c ? esc(x.c.icon) : '💷'}</span><span><b>${x.c ? esc(x.c.name) : 'Total spending'}: ${x.pct >= 100 ? 'over budget' : Math.floor(x.pct) + '% used'}</b>${gbp(x.spent)} of ${gbp(x.b.amount)} this month${x.pct >= 100 ? ' · ' + gbp(x.spent - x.b.amount) + ' over' : ' · ' + gbp(x.b.amount - x.spent) + ' left'}</span></button>`).join('');
     const bal = M.acct === 'all' ? liveAccounts().reduce((a, x) => a + balance(x.id), 0) : balance(M.acct);
     const top = Object.entries(dn.by).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    return warn + `<div class="card m-hero">
+    return warn + `<div class="m-wide"><div class="card m-hero">
         <div class="m-ring">${dn.svg}<div class="m-centre"><span>Spent</span><b>${gbpShort(t.exp)}</b><span class="m-inc">+${gbpShort(t.inc)} in</span></div></div>
         <div class="m-sum"><div><span>Money in</span><b class="m-pos">${gbp(t.inc)}</b></div><div><span>Money out</span><b class="m-neg">${gbp(t.exp)}</b></div><div><span>Difference</span><b class="${t.net < 0 ? 'm-neg' : 'm-pos'}">${gbp(t.net, true)}</b></div></div>
         ${top.length ? `<div class="m-top">${top.map(([id, v]) => { const c = cat(id) || { icon: '❔', name: 'No category', colour: '#9a9fab' }; return `<button class="m-toprow" data-mcatf="${esc(id)}"><span class="dot sm" style="background:${esc(c.colour)}"></span><span class="grow">${esc(c.icon)} ${esc(c.name)}</span><span class="faint small">${Math.round(v / dn.total * 100)}%</span><b>${gbp(v)}</b></button>`; }).join('')}</div>` : '<p class="muted" style="text-align:center;margin:6px 0 0">Nothing spent in this period yet.</p>'}
       </div>
-      <div class="m-actions"><button class="m-big m-minus" data-madd="expense">−<span>Spend</span></button><button class="m-big m-plus" data-madd="income">+<span>Income</span></button><button class="m-big m-move" data-madd="transfer">⇄<span>Move</span></button></div>
+      <div class="m-wide-side"><div class="m-actions"><button class="m-big m-minus" data-madd="expense">−<span>Spend</span></button><button class="m-big m-plus" data-madd="income">+<span>Income</span></button><button class="m-big m-move" data-madd="transfer">⇄<span>Move</span></button></div>
       <div class="section-title">Tap a category to add a spend</div><div class="m-tiles">${tiles}</div>
-      <div class="card m-balance"><span>${M.acct === 'all' ? 'Balance across all accounts' : esc(accName(M.acct)) + ' balance'}</span><b class="${bal < 0 ? 'm-neg' : ''}">${gbp(bal)}</b></div>`;
+      <div class="card m-balance"><span>${M.acct === 'all' ? 'Balance across all accounts' : esc(accName(M.acct)) + ' balance'}</span><b class="${bal < 0 ? 'm-neg' : ''}">${gbp(bal)}</b></div></div></div>`;
   }
 
   function txRow(t) {

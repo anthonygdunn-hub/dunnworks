@@ -187,12 +187,13 @@
     if (!S.me) return renderWho();
     const views = { today: vToday, cal: vCal, food: vFood, kids: vKids, money: () => (window.MONEY ? window.MONEY.view() : ''), home: vHome };
     const y = window.scrollY, same = render.last === S.tab + (S.sub || '');
+    $app.dataset.tab = S.tab; $app.dataset.sub = S.tab === 'home' && S.sub ? S.sub : '';
     $app.innerHTML = (views[S.tab] || vToday)() + tabBar();
     if (same) window.scrollTo(0, y); render.last = S.tab + (S.sub || '');
   }
   function tabBar() {
     const t = [['today', 'Today', ICON.today], ['cal', 'Calendar', ICON.cal], ['food', 'Food', ICON.food], ['kids', 'Kids', ICON.kids], ['money', 'Money', ICON.money], ['home', 'Home', ICON.home]];
-    return `<div class="tabs"><nav>${t.map(([id, l, ic]) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${ic}${l}</button>`).join('')}</nav></div>`;
+    return `<div class="tabs"><div class="tabs-brand"><img src="icons/icon-192-v2.png" alt="" width="36" height="36"><b>Dunn Hub</b></div><nav>${t.map(([id, l, ic]) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${ic}${l}</button>`).join('')}</nav></div>`;
   }
   function header(title, sub) {
     return `<div class="top"><div><h1>${title}</h1>${sub ? `<div class="date">${sub}</div>` : ''}</div>
@@ -269,9 +270,9 @@
     const shopN = S.d.shopping.filter((s) => !s.done).length;
 
     return header(hello() + (S.me ? ', ' + esc(meName().split(' ')[0]) : ''), fmtLong(t)) +
-      alerts.join('') +
+      `<div class="dash"><div class="dash-main">` + alerts.join('') +
       dayBlock(t, 'Today') + dayBlock(tm, 'Tomorrow') +
-      `<div class="section-title">Food today</div>
+      `</div><div class="dash-side"><div class="section-title">Food today</div>
        <div class="card meal-card">${slotRows(ts, true)}</div>
        <div class="grid2">${kidCards}</div>
        <div class="grid2" style="margin-top:10px">
@@ -279,7 +280,7 @@
          ${cds[0] ? `<div class="stat"><b>${cds[0].n}</b><span>${cds[0].n === 1 ? 'day' : 'days'} to ${esc(cds[0].c.emoji || '')} ${esc(cds[0].c.title)}</span></div>` : `<button class="stat" data-home="countdowns" style="text-align:left"><b>＋</b><span>Add a countdown</span></button>`}
        </div>` +
       (pinned.length ? `<div class="section-title">Noticeboard</div>${pinned.map((n) => `<div class="card" style="padding:12px 14px">📌 ${esc(n.body)}<div class="faint small" style="margin-top:4px">${esc(n.author || '')}</div></div>`).join('')}` : '') +
-      `<button class="fab" data-act="newEvent" aria-label="Add to calendar">+</button>`;
+      `</div></div><button class="fab" data-act="newEvent" aria-label="Add to calendar">+</button>`;
   }
   function evRow(o, cl) {
     const e = o.e, ppl = e.people && e.people.length ? e.people : ['family'];
@@ -360,10 +361,12 @@
       const it = dayItems(from, occs, cl, 'day');
       body = `<div class="day">${it.n ? it.html : '<div class="empty">Nothing on. Tap + to add something.</div>'}</div>`;
     } else if (view === 'week') {
+      body = '<div class="week-cols">';
       for (let i = 0; i < 7; i++) {
         const d = addDays(from, i), it = dayItems(d, occs, cl);
         body += `<div class="day"><button class="day-h link-h${iso(d) === todayS() ? ' today' : ''}" data-calday="${iso(d)}"><strong>${DAYS_LONG[d.getDay()]}</strong><span class="faint small">${d.getDate()} ${MON[d.getMonth()]}</span></button>${it.n ? it.html : '<div class="empty small" style="padding:2px 4px 6px">Nothing on</div>'}</div>`;
       }
+      body += '</div>';
     } else {
       const a = new Date(S.calAnchor), month = a.getMonth(), sel = iso(a);
       let cells = '';
@@ -374,8 +377,8 @@
           <span class="mnum">${d.getDate()}</span>${sch ? '<span class="mflag">🏫</span>' : ''}${bd ? '<span class="mflag">🎂</span>' : ''}${lines}${evs.length > 3 ? `<em>+${evs.length - 3}</em>` : ''}</button>`;
       }
       const it = dayItems(a, occs, cl, 'day');
-      body = `<div class="month"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => `<span>${x}</span>`).join('')}</div><div class="mgrid">${cells}</div></div>
-        <div class="day"><div class="day-h${sel === todayS() ? ' today' : ''}"><strong>${dayLabel(a)}</strong><span class="faint small">${fmtD(a)}</span></div>${it.n ? it.html : '<div class="empty">Nothing on this day.</div>'}</div>`;
+      body = `<div class="cal-split"><div class="month"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => `<span>${x}</span>`).join('')}</div><div class="mgrid">${cells}</div></div>
+        <div class="day"><div class="day-h${sel === todayS() ? ' today' : ''}"><strong>${dayLabel(a)}</strong><span class="faint small">${fmtD(a)}</span></div>${it.n ? it.html : '<div class="empty">Nothing on this day.</div>'}</div></div>`;
     }
     return `<div class="top"><div><h1>Calendar</h1>${view === 'list' ? `<div class="date">Next ${Math.round(S.calDays / 7)} weeks</div>` : ''}</div><button class="icon-btn" data-act="sync" aria-label="Sync with Google">${ICON.sync}</button></div>
       ${seg}<div class="chips">${chip('', 'Everyone')}${S.d.people.filter((p) => p.active).map((p) => chip(p.id, p.name, p.colour)).join('')}</div>${gnote}${nav}
@@ -494,8 +497,8 @@
       <button class="icon-btn" data-shopdel="${i.id}" aria-label="Remove">${ICON.x}</button></div>`;
     return `<form class="add-row" id="shopAdd"><input type="text" name="item" placeholder="Add to the list, e.g. milk ×2" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
       ${quick.length ? `<div class="chips">${quick.map((q) => `<button class="pick" data-quick="${esc(q)}">＋ ${esc(q)}</button>`).join('')}</div>` : ''}
-      <div class="card">${groups.length ? groups.map(([a, l]) => `<div class="aisle">${esc(a)}</div>${l.map(row).join('')}`).join('') : '<div class="empty">The list is empty. Add things above and they get sorted into Tesco aisles.</div>'}</div>
-      ${got.length ? `<div class="card-h"><h2>In the trolley (${got.length})</h2><button class="btn sm ghost" data-act="clearShop">Clear</button></div><div class="card">${got.map(row).join('')}</div>` : ''}`;
+      <div class="shop-split"><div class="card">${groups.length ? groups.map(([a, l]) => `<div class="aisle">${esc(a)}</div>${l.map(row).join('')}`).join('') : '<div class="empty">The list is empty. Add things above and they get sorted into Tesco aisles.</div>'}</div>
+      ${got.length ? `<div class="trolley"><div class="card-h"><h2>In the trolley (${got.length})</h2><button class="btn sm ghost" data-act="clearShop">Clear</button></div><div class="card">${got.map(row).join('')}</div></div>` : ''}</div>`;
   }
   const SLOTS = [['breakfast', 'Breakfast', '🥣'], ['lunch', 'Lunch', '🥪'], ['tea', 'Tea', '🍽️']];
   const mealPeople = () => { const ids = setting('meal_people', ['anthony', 'zoe', 'stanley', 'shyla']); return ids.map(person).filter((p) => p && p.name); };
@@ -522,7 +525,7 @@
     const planned = S.d.meals.filter((m) => m.day >= iso(ws) && m.day <= iso(addDays(ws, 6)));
     return `<div class="weeknav"><button class="icon-btn" data-mweek="-1">${ICON.left}</button><strong>${S.mealWeek === 0 ? 'This week' : S.mealWeek === 1 ? 'Next week' : 'w/c ' + fmtD(ws)}</strong><button class="icon-btn" data-mweek="1">${ICON.right}</button></div>
       ${planned.some((m) => m.ingredients && m.ingredients.length) ? `<button class="btn block" style="margin-bottom:14px" data-act="weekToShop" data-ws="${iso(ws)}">Add this week's ingredients to the Tesco list</button>` : ''}
-      ${days}`;
+      <div class="meal-grid">${days}</div>`;
   }
   function mealSheet(ds, slot, id, forWho) {
     const m = (id && S.d.meals.find((x) => x.id === id)) || { day: ds, slot: slot || 'tea', people: forWho || [] };
@@ -613,14 +616,14 @@
     return header('Kids') + `<div class="seg">${kids().map((x) => `<button data-kidsel="${x.id}" aria-pressed="${x.id === k.id}">${esc(x.name)}</button>`).join('')}</div>
       <div class="card"><div class="kid-head"><div class="big-dot" style="background:${esc(k.colour)}">${esc(k.name[0])}</div><div class="grow"><h2>${esc(k.name)}</h2><div class="muted">${bal} star${bal === 1 ? '' : 's'} to spend</div></div>
         <button class="btn sm pink" data-bonus="${k.id}">＋ Stars</button></div></div>
-      <div class="card"><div class="weeknav"><button class="icon-btn" data-kweek="-1">${ICON.left}</button><strong>${S.kidsWeek === 0 ? 'This week' : S.kidsWeek === -1 ? 'Last week' : 'w/c ' + fmtD(ws)}</strong><button class="icon-btn" data-kweek="1" ${S.kidsWeek >= 0 ? 'disabled' : ''}>${ICON.right}</button></div>
+      <div class="kids-split"><div class="card"><div class="weeknav"><button class="icon-btn" data-kweek="-1">${ICON.left}</button><strong>${S.kidsWeek === 0 ? 'This week' : S.kidsWeek === -1 ? 'Last week' : 'w/c ' + fmtD(ws)}</strong><button class="icon-btn" data-kweek="1" ${S.kidsWeek >= 0 ? 'disabled' : ''}>${ICON.right}</button></div>
         ${grid}${st.total ? `<div class="progress"><i style="width:${pct}%"></i></div><div class="muted small">${st.done} of ${st.total} done</div>` : ''}
         <div style="margin-top:12px">${pocket}</div>
         <button class="btn block ghost" style="margin-top:10px" data-chore="">Add a job</button></div>
-      <div class="card"><div class="card-h"><h2>Rewards</h2><button class="link" data-reward="">Add</button></div>
+      <div><div class="card"><div class="card-h"><h2>Rewards</h2><button class="link" data-reward="">Add</button></div>
         ${rewards.length ? rewards.map((r) => `<div class="row"><div class="grow"><div class="title">${esc(r.title)}</div><div class="faint small">${r.cost} stars${r.kid ? '' : ' · either kid'}</div></div>
           <button class="btn sm ${bal >= r.cost ? '' : 'ghost'}" data-spend="${r.id}" ${bal >= r.cost ? '' : 'disabled'}>Spend</button><button class="icon-btn" data-reward="${r.id}" aria-label="Edit">${ICON.right}</button></div>`).join('') : '<div class="empty">Add treats they can save up for, like a film night or 30 minutes extra screen time.</div>'}</div>
-      ${log.length ? `<div class="card"><h2>Star log</h2>${log.map((s) => `<div class="row"><div class="grow"><div class="title">${s.delta > 0 ? '+' : ''}${s.delta} ⭐ ${esc(s.reason || '')}</div><div class="faint small">${fmtD(new Date(s.created_at))}${s.by ? ' · ' + esc(s.by) : ''}</div></div><button class="icon-btn" data-delstar="${s.id}" aria-label="Undo">${ICON.trash}</button></div>`).join('')}</div>` : ''}`;
+      ${log.length ? `<div class="card"><h2>Star log</h2>${log.map((s) => `<div class="row"><div class="grow"><div class="title">${s.delta > 0 ? '+' : ''}${s.delta} ⭐ ${esc(s.reason || '')}</div><div class="faint small">${fmtD(new Date(s.created_at))}${s.by ? ' · ' + esc(s.by) : ''}</div></div><button class="icon-btn" data-delstar="${s.id}" aria-label="Undo">${ICON.trash}</button></div>`).join('')}</div>` : ''}</div></div>`;
   }
   function choreSheet(id) {
     const c = S.d.chores.find((x) => x.id === id) || { kid: S.kid, freq: 'daily', stars: 1, days: null };
