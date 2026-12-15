@@ -10,7 +10,8 @@
 // fam_settings.gcal_id with the service account's email, with "Make changes to events".
 // Until that is done everything still works in the app, and events wait as sync_status = 'local'.
 // Who an event is for, who drops off / picks up and "needs a lift" travel in the Google event's private
-// extended properties, so they survive edits made in Google Calendar itself.
+// extended properties, so they survive edits made in Google Calendar itself. So do phone-alert settings
+// (fam_remind minutes before, fam_remind_who) and the to-do an event was made from (fam_todo).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { importPKCS8, SignJWT } from "npm:jose@5";
 
@@ -29,6 +30,7 @@ type Ev = {
   id?: string; title: string; all_day?: boolean; starts_at?: string; ends_at?: string; start_date?: string; end_date?: string;
   location?: string; notes?: string; people?: string[]; driver?: string | null; pickup?: string | null; needs_lift?: boolean;
   recurrence?: string | null; until_date?: string | null;
+  remind_mins?: number | null; remind_who?: string[] | null; todo_id?: string | null;
 };
 
 // ---------------------------------------------------------------- google
@@ -97,7 +99,8 @@ function toGoogle(ev: Ev, ppl: { id: string; name: string; gcal_colour: string |
     summary: ev.title,
     location: ev.location ?? "",
     description: (notes ? notes + "\n\n" : "") + foot,
-    extendedProperties: { private: { fam_people: who.join(","), fam_driver: ev.driver ?? "", fam_pickup: ev.pickup ?? "", fam_lift: ev.needs_lift ? "1" : "0" } },
+    extendedProperties: { private: { fam_people: who.join(","), fam_driver: ev.driver ?? "", fam_pickup: ev.pickup ?? "", fam_lift: ev.needs_lift ? "1" : "0",
+      fam_remind: ev.remind_mins == null ? "" : String(ev.remind_mins), fam_remind_who: (ev.remind_who ?? []).join(","), fam_todo: ev.todo_id ?? "" } },
   };
   const colour = who.length === 1 ? ppl.find((p) => p.id === who[0])?.gcal_colour : null;
   if (colour) body.colorId = colour;
@@ -124,6 +127,7 @@ function fromGoogle(e: any, ppl: { id: string; name: string }[]): Row {
     people: tagged ? p.fam_people.split(",") : infer(`${e.summary ?? ""} ${e.description ?? ""}`, ppl),
     driver: p.fam_driver || null, pickup: (p.fam_pickup === undefined ? p.fam_driver : p.fam_pickup) || null, needs_lift: p.fam_lift === "1",
     recurrence: null, until_date: null,
+    remind_mins: p.fam_remind ? Number(p.fam_remind) : null, remind_who: p.fam_remind_who ? String(p.fam_remind_who).split(",") : null, todo_id: p.fam_todo || null,
     source: tagged ? "app" : "google", sync_status: "synced", sync_error: null, updated_at: new Date().toISOString(),
   };
 }
@@ -195,6 +199,7 @@ function clean(ev: Ev, by: string): Row {
     location: ev.location || null, notes: ev.notes || null,
     people: ev.people?.length ? ev.people : ["family"], driver: ev.driver || null, pickup: ev.pickup || null, needs_lift: !!ev.needs_lift,
     recurrence: ev.recurrence && RRULE[ev.recurrence] ? ev.recurrence : null, until_date: ev.until_date || null,
+    remind_mins: ev.remind_mins ?? null, remind_who: ev.remind_who?.length ? ev.remind_who : null, todo_id: ev.todo_id || null,
     source: "app", sync_status: "local", sync_error: null, created_by: by, updated_at: new Date().toISOString(),
   };
 }

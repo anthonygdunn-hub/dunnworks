@@ -6,7 +6,9 @@
 //   'send_now'    {id}           send a reminder straight away
 //   'done'        {id, by}       tick it off and tell the sender
 //   'test'        {person}       a test alert to that person's phones
-//   'tick'        (cron, every minute) send every reminder whose time has come; repeating ones roll on
+//   'tick'        (cron, every minute) send every reminder whose time has come; repeating ones roll on;
+//                 also calendar events with a 'Remind' set (fam_events.remind_mins / remind_who), once each (fam_event_alerts)
+//                 and to-do alerts (fam_nudges rows with todo_id)
 // Uses the same VAPID keys as Money (fam_private money_vapid_*), so one phone subscription serves both.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
@@ -16,7 +18,45 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
-type Nudge = { id: string; to_person: string; from_person: string | null; message: string; repeat: string; next_due: string; last_sent_at: string | null; done_at: string | null };
+type Nudge = { id: string; to_person: string; from_person: string | null; message: string; repeat: string; next_due: string; last_sent_at: string | null; done_at: string | null; todo_id?: string | null };
+type Ev = { id: string; title: string; all_day: boolean; starts_at: string | null; start_date: string | null; remind_mins: number | null; remind_who: string[] | null };
+const TZ = "Europe/London";
+// the UTC instant of a London wall-clock time on a date, BST-safe
+function londonAt(date: string, h: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  let t = Date.UTC(y, m - 1, d, h);
+  const lh = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(t)));
+  t -= ((lh - h + 24) % 24) * 3600e3;
+  return t;
+}
+const hhmm = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+function lead(mins: number) {
+  if (mins <= 0) return "Starting now";
+  if (mins < 60) return `In ${mins} minutes`;
+  if (mins < 1440) return `In ${mins / 60} hour${mins === 60 ? "" : "s"}`;
+  return mins === 1440 ? "Tomorrow" : `In ${Math.round(mins / 1440)} days`;
+}
+async function eventAlerts() {
+  const now = Date.now(), back = now - 15 * 60e3, ahead = now + 8 * 864e5;
+  const cols = "id,title,all_day,starts_at,start_date,remind_mins,remind_who";
+  const [timed, days] = await Promise.all([
+    db.from("fam_events").select(cols).not("remind_mins", "is", null).gte("starts_at", new Date(back).toISOString()).lte("starts_at", new Date(ahead).toISOString()),
+    db.from("fam_events").select(cols).not("remind_mins", "is", null).eq("all_day", true).gte("start_date", new Date(back - 864e5).toISOString().slice(0, 10)).lte("start_date", new Date(ahead).toISOString().slice(0, 10)),
+  ]);
+  let sent = 0;
+  for (const e of [...(timed.data || []), ...(days.data || [])] as Ev[]) {
+    const start = e.all_day ? londonAt(e.start_date!, 9) : Date.parse(e.starts_at!);
+    const at = start - (e.remind_mins ?? 0) * 60e3;
+    if (at > now || at < back || !(e.remind_who || []).length) continue;
+    const { data: claimed } = await db.from("fam_event_alerts").upsert({ event_id: e.id, alert_at: new Date(at).toISOString() }, { onConflict: "event_id,alert_at", ignoreDuplicates: true }).select();
+    if (!claimed || !claimed.length) continue;
+    const when = e.all_day ? (e.remind_mins ? "Tomorrow" : "Today") : `${lead(e.remind_mins ?? 0)} · ${hhmm(start)}`;
+    for (const p of e.remind_who!) sent += await pushTo(p, { title: "📅 " + e.title, body: when, tag: "ev-" + e.id, url: "./#cal" });
+  }
+  // tidy: forget alerts older than 30 days
+  await db.from("fam_event_alerts").delete().lt("alert_at", new Date(now - 30 * 864e5).toISOString());
+  return sent;
+}
 
 async function names() {
   const { data } = await db.from("fam_people").select("id,name");
@@ -44,13 +84,17 @@ function roll(iso: string, repeat: string) {
   for (let i = 0; i < 1000 && d.getTime() <= now; i++) {
     if (repeat === "daily") d.setUTCDate(d.getUTCDate() + 1);
     else if (repeat === "weekly") d.setUTCDate(d.getUTCDate() + 7);
+    else if (repeat === "fortnightly") d.setUTCDate(d.getUTCDate() + 14);
+    else if (repeat === "yearly") d.setUTCFullYear(d.getUTCFullYear() + 1);
     else d.setUTCMonth(d.getUTCMonth() + 1);
   }
   return d.toISOString();
 }
 async function deliver(n: Nudge, nm: Map<string, string>) {
   const from = n.from_person && n.from_person !== n.to_person ? nm.get(n.from_person) ?? n.from_person : null;
-  const sent = await pushTo(n.to_person, { title: from ? `🔔 From ${from}` : "🔔 Reminder", body: n.message, tag: "nudge-" + n.id });
+  const sent = await pushTo(n.to_person, n.todo_id
+    ? { title: from ? `☑️ To-do from ${from}` : "☑️ To-do", body: n.message, tag: "nudge-" + n.id, url: "./#todos" }
+    : { title: from ? `🔔 From ${from}` : "🔔 Reminder", body: n.message, tag: "nudge-" + n.id });
   const upd: Record<string, unknown> = { last_sent_at: new Date().toISOString() };
   if (n.repeat !== "none") { upd.next_due = roll(n.next_due, n.repeat); upd.done_at = null; upd.done_by = null; }
   await db.from("fam_nudges").update(upd).eq("id", n.id);
@@ -92,7 +136,9 @@ Deno.serve(async (req) => {
       const nm = await names();
       let sent = 0;
       for (const n of due) sent += await deliver(n, nm);
-      return json({ ok: true, due: due.length, sent });
+      let evSent = 0;
+      try { evSent = await eventAlerts(); } catch (e) { console.error("event alerts", (e as Error).message); }
+      return json({ ok: true, due: due.length, sent, events: evSent });
     }
     if (who === "cron") return json({ error: "not allowed" }, 403);
 

@@ -442,3 +442,13 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .ev .meta.who-line { gap: 4px 12px; }
 .ev .who { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ev .meta.where { display: block; }
+
+/* to-dos */
+.todo-row { gap: 12px; align-items: flex-start; }
+.todo-row .tick { margin-top: 2px; }
+.todo-open { border: 0; background: none; text-align: left; padding: 0; min-width: 0; }
+.todo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; }
+.sub-row { padding: 6px 0; gap: 10px; }
+.sub-row .sub-text { border: 0; background: transparent; min-height: 36px; padding: 6px 4px; }
+.sub-row .tick { width: 26px; height: 26px; border-radius: 8px; }
+.bell { font-size: 12px; }

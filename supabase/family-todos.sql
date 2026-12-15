@@ -1,0 +1,17 @@
+-- Dunn Hub: to-dos and calendar phone alerts (applied 15 Dec 2026)
+create table if not exists public.fam_todos (
+  id uuid primary key default gen_random_uuid(), title text not null, notes text, assignee text, due_on date, due_time time,
+  repeat text not null default 'none' check (repeat in ('none','daily','weekly','fortnightly','monthly','yearly')),
+  on_calendar boolean not null default false, alert_at timestamptz, subtasks jsonb not null default '[]'::jsonb,
+  done_at timestamptz, done_by text, created_by text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+alter table public.fam_todos enable row level security;
+create policy "fam family only" on public.fam_todos for all to authenticated using (public.fam_is_member()) with check (public.fam_is_member());
+alter table public.fam_nudges add column if not exists todo_id uuid references public.fam_todos(id) on delete cascade;
+alter table public.fam_nudges drop constraint if exists fam_nudges_repeat_check;
+alter table public.fam_nudges add constraint fam_nudges_repeat_check check (repeat in ('none','daily','weekly','fortnightly','monthly','yearly'));
+alter table public.fam_events add column if not exists remind_mins int;
+alter table public.fam_events add column if not exists remind_who text[];
+alter table public.fam_events add column if not exists todo_id uuid;
+create table if not exists public.fam_event_alerts (event_id text not null, alert_at timestamptz not null, sent_at timestamptz not null default now(), primary key (event_id, alert_at));
+alter table public.fam_event_alerts enable row level security; -- service role only
+alter publication supabase_realtime add table public.fam_todos;
