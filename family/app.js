@@ -1061,7 +1061,12 @@
       case 'oneShift': return oneShiftSheet(todayS());
       case 'newNudge': return nudgeSheet();
       case 'alertsOn': return alertsOn();
-      case 'alertsTest': try { const r = await nudgeFn({ kind: 'test', person: S.alerts.person }); toast(r.sent ? 'Test sent' : 'No phone found for alerts'); } catch (e) { toast(e.message); } return;
+      case 'alertsTest': {
+        toast('Lock your phone now. The test arrives in about 10 seconds', 9000);
+        try { const r = await nudgeFn({ kind: 'test', person: S.alerts.person, delay: 10 }); if (!r.sent) toast(r.phones ? "Apple didn't accept the alert. Turn alerts off and on again" : 'No phone found for alerts. Turn them on again', 6000); }
+        catch (e) { toast(e.message); }
+        return;
+      }
       case 'alertsOff': try { const s = S.alerts.sub; await nudgeFn({ kind: 'unsubscribe', endpoint: s.endpoint }); } catch (e) { /* gone */ } S.alerts = { state: 'off' }; render(); toast('Reminder alerts off on this phone'); return;
       case 'editTypes': return editTypesSheet();
       case 'clearShiftSel': S.shiftSel = []; render(); return;

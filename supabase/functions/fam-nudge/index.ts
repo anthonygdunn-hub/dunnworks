@@ -30,8 +30,10 @@ async function pushTo(person: string, msg: { title: string; body: string; tag?: 
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ url: "./#nudges", ...msg }), { TTL: 24 * 3600, urgency: "high" });
       n++;
     } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) await db.from("fam_push").delete().eq("endpoint", s.endpoint);
+      const err = e as { statusCode?: number; body?: string; message?: string };
+      if (err.statusCode === 404 || err.statusCode === 410) await db.from("fam_push").delete().eq("endpoint", s.endpoint);
+      // keep the push service's reply so problems can be diagnosed
+      await db.from("fam_settings").upsert({ key: "push_last_error", value: { at: new Date().toISOString(), person, code: err.statusCode ?? null, body: String(err.body ?? err.message ?? "").slice(0, 300), host: new URL(s.endpoint).host }, updated_at: new Date().toISOString() });
     }
   }));
   return n;
@@ -109,8 +111,12 @@ Deno.serve(async (req) => {
     }
     if (b.kind === "key") return json({ key: k.money_vapid_public });
     if (b.kind === "test") {
+      // wait a little so the phone can be locked: iPhones don't pop up alerts for the app that's open on screen
+      const wait = Math.min(Number(b.delay ?? 0), 12);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait * 1000));
       const n = await pushTo(String(b.person || ""), { title: "🔔 Dunn Hub", body: "Alerts are working on this phone.", tag: "test" });
-      return json({ ok: true, sent: n });
+      const { count } = await db.from("fam_push").select("endpoint", { count: "exact", head: true }).eq("person", String(b.person || ""));
+      return json({ ok: true, sent: n, phones: count ?? 0 });
     }
     if (b.kind === "send_now" || b.kind === "done") {
       const { data: n } = await db.from("fam_nudges").select("*").eq("id", String(b.id || "")).maybeSingle();
