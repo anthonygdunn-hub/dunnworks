@@ -452,3 +452,17 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .sub-row .sub-text { border: 0; background: transparent; min-height: 36px; padding: 6px 4px; }
 .sub-row .tick { width: 26px; height: 26px; border-radius: 8px; }
 .bell { font-size: 12px; }
+
+/* swipe: right = edit, left = delete */
+.sw { position: relative; overflow: hidden; border-radius: 14px; margin-bottom: 6px; }
+.sw .ev { margin: 0; }
+.card .sw { border-radius: 0; margin: 0; }
+.card .sw .row { border-bottom: 0; }
+.card > .sw + .sw { border-top: 1px solid var(--line); }
+.sw-row { position: relative; z-index: 1; background: var(--card); touch-action: pan-y; will-change: transform; }
+.sw-acts { position: absolute; inset: 0; display: flex; justify-content: space-between; z-index: 0; visibility: hidden; }
+.sw.sw-l .sw-acts, .sw.sw-r .sw-acts { visibility: visible; }
+.sw-a { border: 0; width: 104px; color: #fff; font-weight: 700; font-size: 14px; }
+.sw-edit { background: var(--teal); visibility: hidden; } .sw-del { background: var(--red); visibility: hidden; margin-left: auto; }
+.sw.sw-r .sw-edit, .sw.sw-l .sw-del { visibility: visible; }
+.confirm-btns { display: grid; gap: 10px; margin-top: 14px; }

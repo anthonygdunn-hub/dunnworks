@@ -304,10 +304,10 @@
         (e.pickup ? `<span class="chip lift">⬇️ Pick up ${esc(personName(e.pickup))}</span>` : `<span class="chip nolift">⬇️ Pick-up?</span>`);
     }
     const clash = cl && cl.has(o) ? '<span class="chip clash">⚠️ clash</span>' : '';
-    return `<button class="ev${e.sync_status !== 'synced' ? ' local' : ''}" data-ev="${esc(e.id)}" data-day="${o.day}">
+    return sw('ev', e.id, `<button class="ev${e.sync_status !== 'synced' ? ' local' : ''}" data-ev="${esc(e.id)}" data-day="${o.day}">
       <span class="bar">${bars}</span><span class="time">${time}</span>
       <span class="body"><span class="title">${esc(e.title)}${e.remind_mins != null ? ' <span class="bell" title="Phone alert set">🔔</span>' : ''}</span>
-      ${whoLine(ppl)}${e.location ? `<span class="meta where">📍 ${esc(e.location)}</span>` : ''}${lift || clash ? `<span class="meta">${lift}${clash}</span>` : ''}</span></button>`;
+      ${whoLine(ppl)}${e.location ? `<span class="meta where">📍 ${esc(e.location)}</span>` : ''}${lift || clash ? `<span class="meta">${lift}${clash}</span>` : ''}</span></button>`, o.day);
   }
 
   // ------------------------------------------------------------------ CALENDAR
@@ -506,9 +506,9 @@
     const onList = new Set(items.map((i) => i.item.toLowerCase()));
     const freq = {}; (S.shopHistory || []).forEach((r) => { const k = r.item.trim(); if (!onList.has(k.toLowerCase())) freq[k] = (freq[k] || 0) + 1; });
     const quick = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k]) => k);
-    const row = (i) => `<div class="row${i.done ? ' done-item' : ''}"><button class="tick${i.done ? ' on' : ''}" data-shop="${i.id}" aria-label="Got it">${ICON.check}</button>
+    const row = (i) => sw('shop', i.id, `<div class="row${i.done ? ' done-item' : ''}"><button class="tick${i.done ? ' on' : ''}" data-shop="${i.id}" aria-label="Got it">${ICON.check}</button>
       <div class="grow"><div class="title">${esc(i.item)}${i.qty ? ` <span class="faint">× ${esc(i.qty)}</span>` : ''}</div>${i.meal_day ? `<div class="faint small">for ${dayLabel(parse(i.meal_day)).toLowerCase()}'s tea</div>` : ''}</div>
-      <button class="icon-btn" data-shopdel="${i.id}" aria-label="Remove">${ICON.x}</button></div>`;
+      <button class="icon-btn" data-shopdel="${i.id}" aria-label="Remove">${ICON.x}</button></div>`);
     return `<form class="add-row" id="shopAdd"><input type="text" name="item" placeholder="Add to the list, e.g. milk ×2" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
       ${quick.length ? `<div class="chips">${quick.map((q) => `<button class="pick" data-quick="${esc(q)}">＋ ${esc(q)}</button>`).join('')}</div>` : ''}
       <div class="shop-split"><div class="card">${groups.length ? groups.map(([a, l]) => `<div class="aisle">${esc(a)}</div>${l.map(row).join('')}`).join('') : '<div class="empty">The list is empty. Add things above and they get sorted into Tesco aisles.</div>'}</div>
@@ -759,8 +759,8 @@
     if (t.done_at) bits.push('Done' + (t.done_by ? ' by ' + esc(t.done_by) : '') + ' ' + dayLabel(new Date(t.done_at)).toLowerCase());
     return bits.join(' · ');
   }
-  const todoRow = (t) => `<div class="row todo-row${t.done_at ? ' done-item' : ''}"><button class="tick${t.done_at ? ' on' : ''}" data-todotick="${t.id}" aria-label="Done">${ICON.check}</button>
-    <button class="grow todo-open" data-todo="${t.id}"><div class="title">${esc(t.title)}</div><div class="faint small todo-meta">${todoMeta(t)}</div></button></div>`;
+  const todoRow = (t) => sw('todo', t.id, `<div class="row todo-row${t.done_at ? ' done-item' : ''}"><button class="tick${t.done_at ? ' on' : ''}" data-todotick="${t.id}" aria-label="Done">${ICON.check}</button>
+    <button class="grow todo-open" data-todo="${t.id}"><div class="title">${esc(t.title)}</div><div class="faint small todo-meta">${todoMeta(t)}</div></button></div>`);
   function myTodosNow() {
     const ts = todayS();
     return S.d.todos.filter((t) => !t.done_at && t.due_on && t.due_on <= ts && (!t.assignee || t.assignee === S.me || person(t.assignee).kind !== 'adult'));
@@ -865,6 +865,95 @@
     toast('Done ✓');
   }
 
+
+  // ------------------------------------------------------------------ SWIPE: right = edit, left = delete (asks first)
+  const sw = (kind, id, inner, day) => `<div class="sw" data-swk="${kind}" data-swid="${esc(id)}"${day ? ` data-swday="${day}"` : ''}><div class="sw-acts"><button type="button" class="sw-a sw-edit" data-swedit>✏️ Edit</button><button type="button" class="sw-a sw-del" data-swdel>🗑️ Delete</button></div><div class="sw-row">${inner}</div></div>`;
+  let swOpen = null, swDrag = null, swJustMoved = false;
+  const swSet = (el, x, anim) => { const r = el.querySelector('.sw-row'); r.style.transition = anim ? 'transform .2s ease' : 'none'; r.style.transform = x ? `translateX(${x}px)` : ''; el.classList.toggle('sw-l', x < 0); el.classList.toggle('sw-r', x > 0); };
+  function swClose() { if (swOpen) { swSet(swOpen, 0, true); swOpen = null; } }
+  document.addEventListener('touchstart', (e) => {
+    const el = e.target.closest('.sw'); if (!el || e.touches.length > 1) { if (!e.target.closest('.sw-acts')) swClose(); return; }
+    if (e.target.closest('.sw-acts')) return;
+    if (swOpen && swOpen !== el) swClose();
+    const t = e.touches[0], base = el === swOpen ? (el.classList.contains('sw-l') ? -104 : 104) : 0;
+    swDrag = { el, x0: t.clientX, y0: t.clientY, base, dx: 0, dir: null };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!swDrag) return; const t = e.touches[0];
+    const dx = t.clientX - swDrag.x0, dy = t.clientY - swDrag.y0;
+    if (!swDrag.dir) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; swDrag.dir = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'; }
+    if (swDrag.dir !== 'h') return;
+    e.preventDefault(); swDrag.dx = dx;
+    swSet(swDrag.el, Math.max(-130, Math.min(130, swDrag.base + dx)), false);
+  }, { passive: false });
+  document.addEventListener('touchend', () => {
+    if (!swDrag) return; const { el, dx, base, dir } = swDrag; swDrag = null;
+    if (dir !== 'h') return;
+    swJustMoved = true; setTimeout(() => { swJustMoved = false; }, 350);
+    const x = base + dx;
+    if (x < -55) { swSet(el, -104, true); swOpen = el; } else if (x > 55) { swSet(el, 104, true); swOpen = el; } else { swSet(el, 0, true); if (swOpen === el) swOpen = null; }
+  });
+  // a swipe shouldn't also count as a tap on the item
+  document.addEventListener('click', (e) => { if (swJustMoved && e.target.closest('.sw-row')) { e.stopPropagation(); e.preventDefault(); } else if (swOpen && !e.target.closest('.sw-acts')) { if (e.target.closest('.sw') === swOpen) { e.stopPropagation(); e.preventDefault(); } swClose(); } }, true);
+
+  function confirmSheet(title, sub, choices) {
+    S.confirmFns = choices.map((c) => c.fn);
+    openSheet(`<div class="sheet-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>${sub ? `<p class="muted" style="margin-top:-6px">${esc(sub)}</p>` : ''}
+      <div class="confirm-btns">${choices.map((c, i) => `<button type="button" class="btn block ${c.cls || ''}" data-confirm="${i}">${esc(c.label)}</button>`).join('')}<button type="button" class="btn block ghost" data-close>Cancel</button></div>`);
+  }
+  async function swAction(el, act) {
+    const k = el.dataset.swk, id = el.dataset.swid; swClose();
+    if (k === 'ev') {
+      const e = S.d.events.find((x) => x.id === id); if (!e) return;
+      if (act === 'edit') return eventSheet(e, el.dataset.swday);
+      const go = async (scope) => { try { await cal({ action: 'delete', id, scope }); await load(['events']); closeSheet(); toast('Deleted'); } catch (er) { toast(er.message); } };
+      if (e.series_id && id.startsWith('g:')) return confirmSheet(`Delete "${e.title}"?`, 'This one repeats.', [{ label: 'Just this one', cls: 'danger', fn: () => go('one') }, { label: 'Every one', cls: 'danger', fn: () => go('all') }]);
+      return confirmSheet(`Delete "${e.title}"?`, 'It comes off the Google calendar too.', [{ label: 'Delete', cls: 'danger', fn: () => go('one') }]);
+    }
+    if (k === 'todo') {
+      const td = S.d.todos.find((x) => x.id === id); if (!td) return;
+      if (act === 'edit') return todoSheet(id);
+      return confirmSheet(`Delete "${td.title}"?`, '', [{ label: 'Delete', cls: 'danger', fn: async () => { await deleteTodo(id); closeSheet(); toast('Deleted'); } }]);
+    }
+    if (k === 'shop') {
+      const it = S.d.shopping.find((x) => x.id === id); if (!it) return;
+      if (act === 'edit') return shopSheet(it);
+      return confirmSheet(`Take "${it.item}" off the list?`, '', [{ label: 'Remove', cls: 'danger', fn: async () => { await sb.from('fam_shopping').delete().eq('id', id); await load(['shopping']); closeSheet(); } }]);
+    }
+    if (k === 'nudge') {
+      const n = S.d.nudges.find((x) => x.id === id); if (!n) return;
+      if (act === 'edit') return nudgeEditSheet(n);
+      return confirmSheet(`Delete "${n.message}"?`, '', [{ label: 'Delete', cls: 'danger', fn: async () => { await del('nudges', { id }); closeSheet(); toast('Deleted'); } }]);
+    }
+    if (k === 'rem') {
+      const r = S.d.reminders.find((x) => x.id === id); if (!r) return;
+      if (act === 'edit') return remSheet(id);
+      return confirmSheet(`Delete "${r.title}"?`, '', [{ label: 'Delete', cls: 'danger', fn: async () => { await del('reminders', { id }); closeSheet(); toast('Deleted'); } }]);
+    }
+  }
+  async function deleteTodo(id) {
+    const td = S.d.todos.find((x) => x.id === id);
+    if (td && td.on_calendar) { try { await syncTodoCal(Object.assign({}, td, { on_calendar: false })); } catch (e) { /* calendar tidy is best effort */ } }
+    await del('todos', { id }); await load(['nudges', 'events']);
+  }
+  function shopSheet(it) {
+    openSheet(`<form id="shopEditForm" data-id="${esc(it.id)}"><div class="sheet-head"><h2>Edit item</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>
+      <label class="f"><span>Item</span><input type="text" name="item" required maxlength="120" value="${esc(it.item)}"></label>
+      <label class="f"><span>How many (optional)</span><input type="text" name="qty" maxlength="30" value="${esc(it.qty || '')}" placeholder="e.g. 2"></label>
+      <label class="f"><span>Aisle</span><select name="aisle">${AISLE_ORDER.map((a) => `<option ${(it.aisle || 'Other') === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+      <div class="sheet-actions"><button class="btn" type="submit">Save</button></div></form>`);
+  }
+  function nudgeEditSheet(n) {
+    const due = new Date(n.next_due);
+    openSheet(`<form id="nudgeEditForm" data-id="${esc(n.id)}"><div class="sheet-head"><h2>Edit reminder</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>
+      <div class="f-l">Who for</div><div class="picks" style="margin-bottom:14px">${nudgeWho().map((p) => `<button type="button" class="pick" data-single="to" data-v="${p.id}" aria-pressed="${p.id === n.to_person}"><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}</div><input type="hidden" name="to" value="${esc(n.to_person)}">
+      <label class="f"><span>Reminder</span><input type="text" name="message" required maxlength="300" value="${esc(n.message)}"></label>
+      <div class="f-row"><label class="f"><span>Date</span><input type="date" name="date" value="${iso(due)}"></label><label class="f"><span>Time</span><input type="time" name="time" value="${fmtT(due)}"></label></div>
+      <label class="f"><span>Repeats</span><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}" ${n.repeat === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="muted small">Changing the time to later sets it to go off again.</p>
+      <div class="sheet-actions"><button class="btn pink" type="submit">Save</button></div></form>`);
+  }
+
   // ------------------------------------------------------------------ REMINDERS FOR EACH OTHER (phone alerts)
   const REPEATS = [['none', 'Just once'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']];
   const nudgeWho = () => S.d.people.filter((p) => p.kind === 'adult' && p.active);
@@ -927,8 +1016,8 @@
       : `<div class="alert info"><span class="ic">📲</span><span style="flex:1"><b>Turn on alerts for ${esc(meName())}</b>So reminders sent to you make this phone buzz, even when Dunn Hub is closed.</span></div><button class="btn block" style="margin-bottom:14px" data-act="alertsOn">Turn on alerts on this phone</button>`;
     const mine = S.d.nudges.filter((n) => !n.todo_id && n.to_person === S.me).sort((x, y) => (!!x.done_at - !!y.done_at) || new Date(x.next_due) - new Date(y.next_due));
     const sent = S.d.nudges.filter((n) => !n.todo_id && n.from_person === S.me && n.to_person !== S.me).sort((x, y) => (!!x.done_at - !!y.done_at) || new Date(x.next_due) - new Date(y.next_due));
-    const row = (n, forMe) => `<div class="row"><div class="grow"><div class="title">${esc(n.message)}</div><div class="faint small">${forMe ? (n.from_person && n.from_person !== n.to_person ? 'From ' + esc(personName(n.from_person)) + ' · ' : '') : 'To ' + esc(personName(n.to_person)) + ' · '}${nudgeStatus(n)}</div></div>
-      ${forMe && !n.done_at ? `<button class="btn sm" data-nudgedone="${n.id}">Done</button>` : ''}<button class="icon-btn" data-nudgedel="${n.id}" aria-label="Delete">${ICON.trash}</button></div>`;
+    const row = (n, forMe) => sw('nudge', n.id, `<div class="row"><div class="grow"><div class="title">${esc(n.message)}</div><div class="faint small">${forMe ? (n.from_person && n.from_person !== n.to_person ? 'From ' + esc(personName(n.from_person)) + ' · ' : '') : 'To ' + esc(personName(n.to_person)) + ' · '}${nudgeStatus(n)}</div></div>
+      ${forMe && !n.done_at ? `<button class="btn sm" data-nudgedone="${n.id}">Done</button>` : ''}<button class="icon-btn" data-nudgedel="${n.id}" aria-label="Delete">${ICON.trash}</button></div>`);
     const seg = `<div class="seg">${[['todo', 'To-dos'], ['rem', 'Reminders']].map(([k, l]) => `<button data-todoseg="${k}" aria-pressed="${S.todoSeg === k}">${l}</button>`).join('')}</div>`;
     if (S.todoSeg !== 'rem') return `<h1 style="margin-bottom:14px">To-dos &amp; Reminders</h1>${seg}${a.state === 'on' || a.state === 'checking' ? '' : card}${vTodos()}`;
     return `<h1 style="margin-bottom:14px">To-dos &amp; Reminders</h1>${seg}${card}
@@ -1018,7 +1107,7 @@
   const REM_KINDS = [['mot', '🔧', 'MOT'], ['insurance', '🛡️', 'Car insurance'], ['tax', '🚗', 'Car tax'], ['service', '🛠️', 'Car service'], ['breakdown', '🚨', 'Breakdown cover'], ['home', '🏠', 'Home insurance'], ['boiler', '🔥', 'Boiler service'], ['tv', '📺', 'TV licence'], ['passport', '🛂', 'Passport'], ['other', '🔔', 'Other']];
   const remIcon = (k) => (REM_KINDS.find((x) => x[0] === k) || REM_KINDS[REM_KINDS.length - 1])[1];
   function vReminders() {
-    const items = S.d.reminders.map((r) => { const n = daysBetween(todayD(), parse(r.due_on)); return `<button class="row btnrow" data-rem="${r.id}"><span style="font-size:22px">${remIcon(r.kind)}</span><div class="grow"><div class="title">${esc(r.title)}</div><div class="faint small" style="${n < 0 ? 'color:var(--red)' : ''}">${n < 0 ? 'Overdue' : 'Due ' + inDays(n)} · ${fmtD(parse(r.due_on))}${r.repeat !== 'none' ? ' · every ' + (r.repeat === 'yearly' ? 'year' : 'month') : ''}</div></div></button>`; });
+    const items = S.d.reminders.map((r) => { const n = daysBetween(todayD(), parse(r.due_on)); return sw('rem', r.id, `<button class="row btnrow" data-rem="${r.id}"><span style="font-size:22px">${remIcon(r.kind)}</span><div class="grow"><div class="title">${esc(r.title)}</div><div class="faint small" style="${n < 0 ? 'color:var(--red)' : ''}">${n < 0 ? 'Overdue' : 'Due ' + inDays(n)} · ${fmtD(parse(r.due_on))}${r.repeat !== 'none' ? ' · every ' + (r.repeat === 'yearly' ? 'year' : 'month') : ''}</div></div></button>`); });
     return listCard('Car & renewals', 'data-rem=""', items, 'Add MOTs, insurance and other renewals. They show up on Today when they\'re getting close.');
   }
   function remSheet(id) {
@@ -1111,6 +1200,8 @@
     const t = ev.target.closest('button, a, [data-close]'); if (!t) return;
     const d = t.dataset;
     if (d.close !== undefined && t.closest('#sheet')) { closeSheet(); return; }
+    if (d.swedit !== undefined || d.swdel !== undefined) return swAction(t.closest('.sw'), d.swedit !== undefined ? 'edit' : 'del');
+    if (d.confirm !== undefined) { const fn = (S.confirmFns || [])[+d.confirm]; t.disabled = true; try { if (fn) await fn(); } catch (e) { toast(e.message); t.disabled = false; } return; }
     // pickers inside forms
     if (d.multi) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); const form = t.closest('form'); form.elements[d.multi].value = [...form.querySelectorAll(`[data-multi="${d.multi}"][aria-pressed="true"]`)].map((b) => b.dataset.v).join(','); const all = form.querySelector(`[data-everyone="${d.multi}"]`); if (all) all.setAttribute('aria-pressed', String(!form.elements[d.multi].value)); return; }
     if (d.single) { const form = t.closest('form'); form.querySelectorAll(`[data-single="${d.single}"]`).forEach((b) => b.setAttribute('aria-pressed', b === t)); form.elements[d.single].value = d.v; return; }
@@ -1211,7 +1302,7 @@
       case 'oneShift': return oneShiftSheet(todayS());
       case 'newNudge': return nudgeSheet();
       case 'addSub': { const box = $sheetCard.querySelector('.subtasks'); box.insertAdjacentHTML('beforeend', subRow({ text: '', done: false }, box.children.length)); box.lastElementChild.querySelector('input').focus(); return; }
-      case 'delTodo': { if (!confirmInline(t, 'Sure?')) return; const td = S.d.todos.find((x) => x.id === d.id); if (td && td.on_calendar) { try { await syncTodoCal(Object.assign({}, td, { on_calendar: false })); } catch (e) { /* calendar tidy is best effort */ } } await del('todos', { id: d.id }); await load(['nudges', 'events']); closeSheet(); return; }
+      case 'delTodo': { if (!confirmInline(t, 'Sure?')) return; await deleteTodo(d.id); closeSheet(); return; }
       case 'alertsOn': return alertsOn();
       case 'alertsTest': {
         toast('Lock your phone now. The test arrives in about 10 seconds', 9000);
@@ -1295,6 +1386,16 @@
           const sid = f.dataset.id;
           if (f.dataset.series && sid && sid.startsWith('g:')) { if (sub) sub.disabled = false; return askScope('Change just this one, or every one?', (scope) => saveEvent(f, scope)); }
           return await saveEvent(f, 'one');
+        }
+        case 'shopEditForm': {
+          await upd('shopping', { id: f.dataset.id }, { item: v('item'), qty: v('qty') || null, aisle: v('aisle') }); closeSheet(); return;
+        }
+        case 'nudgeEditForm': {
+          const due = new Date(v('date') + 'T' + (v('time') || '09:00'));
+          if (isNaN(due)) { if (sub) sub.disabled = false; return; }
+          const row = { to_person: v('to'), message: v('message'), repeat: v('repeat'), due_at: due.toISOString(), next_due: due.toISOString() };
+          if (due > new Date()) Object.assign(row, { last_sent_at: null, done_at: null, done_by: null });
+          await upd('nudges', { id: f.dataset.id }, row); closeSheet(); toast('Saved'); return;
         }
         case 'todoForm': { await saveTodo(f); if (sub) sub.disabled = false; return; }
         case 'nudgeForm': {
