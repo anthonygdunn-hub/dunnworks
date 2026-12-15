@@ -15,11 +15,11 @@
   const $toast = document.getElementById('toast');
 
   const TABLES = ['people', 'members', 'events', 'school', 'shopping', 'recipes', 'meals', 'chores', 'chore_done', 'pocket',
-    'stars', 'rewards', 'reminders', 'birthdays', 'countdowns', 'bins', 'notices', 'contacts', 'settings', 'shift_types'];
+    'stars', 'rewards', 'reminders', 'birthdays', 'countdowns', 'bins', 'notices', 'contacts', 'settings', 'shift_types', 'nudges'];
   const S = {
     session: null, user: null, member: null, loaded: false, authView: 'signin', authMsg: '', authErr: '',
     d: Object.fromEntries(TABLES.map((t) => [t, []])),
-    tab: /^#money/.test(location.hash) || /[?&]money=1\b/.test(location.search) ? 'money' : lsGet('fam-tab') || 'today', sub: null, foodSeg: 'shop', kid: 'stanley', kidsWeek: 0, mealWeek: 0,
+    tab: /^#money/.test(location.hash) || /[?&]money=1\b/.test(location.search) ? 'money' : /^#nudges/.test(location.hash) ? 'home' : lsGet('fam-tab') || 'today', sub: /^#nudges/.test(location.hash) ? 'nudges' : null, foodSeg: 'shop', kid: 'stanley', kidsWeek: 0, mealWeek: 0,
     shiftWho: null, shiftMonth: new Date(), shiftType: null, shiftSel: [], shiftSaving: false,
     filter: [], calDays: 42, calView: lsGet('fam-calview') || 'list', calAnchor: new Date(), gcal: null, syncing: false,
     me: lsGet('fam-me')
@@ -78,7 +78,7 @@
 
   // ------------------------------------------------------------------ data
   async function load(tables) {
-    const order = { shift_types: 'sort', events: 'starts_at', school: 'starts_on', shopping: 'created_at', meals: 'day', chores: 'sort', reminders: 'due_on', countdowns: 'on_date', bins: 'sort', notices: 'created_at', contacts: 'sort', people: 'sort', recipes: 'title', stars: 'created_at' };
+    const order = { nudges: 'next_due', shift_types: 'sort', events: 'starts_at', school: 'starts_on', shopping: 'created_at', meals: 'day', chores: 'sort', reminders: 'due_on', countdowns: 'on_date', bins: 'sort', notices: 'created_at', contacts: 'sort', people: 'sort', recipes: 'title', stars: 'created_at' };
     await Promise.all((tables || TABLES).map(async (t) => {
       let q = sb.from('fam_' + t).select('*').limit(5000);
       if (order[t]) q = q.order(order[t], { ascending: !['notices', 'stars'].includes(t), nullsFirst: true });
@@ -114,7 +114,7 @@
   function listen() {
     if (channel) return;
     channel = sb.channel('fam-live');
-    ['events', 'shopping', 'chore_done', 'notices', 'meals', 'school'].forEach((t) => {
+    ['events', 'shopping', 'chore_done', 'notices', 'meals', 'school', 'nudges'].forEach((t) => {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'fam_' + t }, () => { clearTimeout(listen['t' + t]); listen['t' + t] = setTimeout(async () => { await load([t]); if (!$sheet.hidden && t !== 'shopping') return; render(); }, 300); });
     });
     channel.subscribe();
@@ -254,6 +254,8 @@
     if (noLift.length) alerts.push(`<button class="alert bad" data-tab="cal"><span class="ic">🚗</span><span><b>${noLift.length} lift${noLift.length > 1 ? 's' : ''} not sorted this week</b>${noLift.slice(0, 3).map((o) => esc(o.e.title) + ' ' + dayLabel(o.start).toLowerCase()).join(' · ')}</span></button>`);
     const cl = clashes(occs.filter((o) => o.start < addDays(t, 7)));
     if (cl.size) { const f = [...cl][0]; alerts.push(`<button class="alert warn" data-tab="cal"><span class="ic">⚠️</span><span><b>Lift clash</b>${esc(personName(f.clashWho || f.e.driver))} is down for two runs at once, ${dayLabel(f.start).toLowerCase()}</span></button>`); }
+    // reminders someone has set for this phone's person
+    for (const n of nudgesForMe()) alerts.push(`<div class="alert warn nudge"><span class="ic">🔔</span><span style="flex:1"><b>${esc(n.message)}</b>${n.from_person && n.from_person !== n.to_person ? 'From ' + esc(personName(n.from_person)) + ' · ' : ''}${dayLabel(new Date(n.next_due))} ${fmtT(new Date(n.next_due))}</span><button class="btn sm" data-nudgedone="${n.id}">Done</button></div>`);
     // reminders due
     for (const r of S.d.reminders) {
       const n = daysBetween(t, parse(r.due_on));
@@ -724,7 +726,97 @@
       <div class="sheet-actions"><button class="btn" type="submit">Add shift</button></div></form>`);
   }
 
+  // ------------------------------------------------------------------ REMINDERS FOR EACH OTHER (phone alerts)
+  const REPEATS = [['none', 'Just once'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']];
+  const nudgeWho = () => S.d.people.filter((p) => p.kind === 'adult' && p.active);
+  // shown to the person when it's gone off (or is due) and not yet ticked off
+  function nudgesForMe() {
+    const now = Date.now();
+    return S.d.nudges.filter((n) => n.to_person === S.me && !n.done_at && (n.last_sent_at || new Date(n.next_due).getTime() <= now))
+      .map((n) => (n.repeat !== 'none' && n.last_sent_at ? Object.assign({}, n, { next_due: n.last_sent_at }) : n));
+  }
+  function nudgeStatus(n) {
+    const due = new Date(n.next_due);
+    if (n.done_at) return `✅ Done${n.done_by ? ' by ' + esc(n.done_by) : ''} ${dayLabel(new Date(n.done_at)).toLowerCase()} ${fmtT(new Date(n.done_at))}`;
+    if (n.repeat !== 'none') return `${REPEATS.find((r) => r[0] === n.repeat)[1]} · next ${dayLabel(due).toLowerCase()} ${fmtT(due)}`;
+    if (n.last_sent_at) return `Sent ${dayLabel(new Date(n.last_sent_at)).toLowerCase()} ${fmtT(new Date(n.last_sent_at))} · not done yet`;
+    return `Goes off ${dayLabel(due).toLowerCase()} at ${fmtT(due)}`;
+  }
+  async function nudgeFn(body) {
+    const { data, error } = await sb.functions.invoke('fam-nudge', { body });
+    if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep */ } throw new Error(msg); }
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  async function checkAlerts() {
+    S.alerts = { state: 'checking' };
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { S.alerts = { state: isIOS && !standalone ? 'homescreen' : 'unsupported' }; return; }
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 5000))]);
+      if (!reg) { S.alerts = { state: isIOS && !standalone ? 'homescreen' : 'off' }; return; }
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) { S.alerts = { state: 'off' }; return; }
+      const r = await nudgeFn({ kind: 'status', endpoint: sub.endpoint });
+      S.alerts = r.person ? { state: 'on', person: r.person, sub } : { state: 'off', sub };
+    } catch (e) { S.alerts = { state: 'off', err: e.message }; } finally { if (S.tab === 'home' && S.sub === 'nudges') render(); }
+  }
+  const b64u = (s) => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
+  async function alertsOn() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('Alerts are blocked. Allow notifications for Dunn Hub in your phone settings.'); return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) { const k = await nudgeFn({ kind: 'key' }); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.key) }); }
+      await nudgeFn({ kind: 'subscribe', person: S.me, sub: sub.toJSON() });
+      S.alerts = { state: 'on', person: S.me, sub }; render(); toast('Alerts on for ' + meName() + ' on this phone');
+    } catch (e) { toast('Could not turn on alerts: ' + e.message); }
+  }
+  function vNudges() {
+    if (!S.alerts) checkAlerts();
+    const a = S.alerts || { state: 'checking' };
+    const card = a.state === 'on'
+      ? `<div class="alert good"><span class="ic">📲</span><span style="flex:1"><b>Alerts are on for ${esc(personName(a.person))}</b>This phone buzzes when someone sends ${esc(personName(a.person))} a reminder.${a.person !== S.me ? ` <button class="link" data-act="alertsOn">Switch to ${esc(meName())}</button>` : ''}</span></div>
+         <p style="margin:-4px 0 14px"><button class="link" data-act="alertsTest">Send a test</button> · <button class="link" data-act="alertsOff">Turn off on this phone</button></p>`
+      : a.state === 'homescreen' ? `<div class="alert warn"><span class="ic">📲</span><span><b>Add Dunn Hub to your home screen first</b>iPhones only allow alerts from apps on the home screen. In Safari tap Share, then Add to Home Screen, open it from there and come back here.</span></div>`
+      : a.state === 'unsupported' ? `<div class="alert warn"><span class="ic">📲</span><span><b>This browser can't do alerts</b>Open Dunn Hub from your phone's home screen to get them.</span></div>`
+      : a.state === 'checking' ? '<p class="muted">Checking alerts on this phone…</p>'
+      : `<div class="alert info"><span class="ic">📲</span><span style="flex:1"><b>Turn on alerts for ${esc(meName())}</b>So reminders sent to you make this phone buzz, even when Dunn Hub is closed.</span></div><button class="btn block" style="margin-bottom:14px" data-act="alertsOn">Turn on alerts on this phone</button>`;
+    const mine = S.d.nudges.filter((n) => n.to_person === S.me).sort((x, y) => (!!x.done_at - !!y.done_at) || new Date(x.next_due) - new Date(y.next_due));
+    const sent = S.d.nudges.filter((n) => n.from_person === S.me && n.to_person !== S.me).sort((x, y) => (!!x.done_at - !!y.done_at) || new Date(x.next_due) - new Date(y.next_due));
+    const row = (n, forMe) => `<div class="row"><div class="grow"><div class="title">${esc(n.message)}</div><div class="faint small">${forMe ? (n.from_person && n.from_person !== n.to_person ? 'From ' + esc(personName(n.from_person)) + ' · ' : '') : 'To ' + esc(personName(n.to_person)) + ' · '}${nudgeStatus(n)}</div></div>
+      ${forMe && !n.done_at ? `<button class="btn sm" data-nudgedone="${n.id}">Done</button>` : ''}<button class="icon-btn" data-nudgedel="${n.id}" aria-label="Delete">${ICON.trash}</button></div>`;
+    return `<h1 style="margin-bottom:14px">Reminders</h1>${card}
+      <button class="btn block pink" style="margin-bottom:18px" data-act="newNudge">＋ Send someone a reminder</button>
+      <div class="section-title">For ${esc(meName())}</div><div class="card">${mine.length ? mine.map((n) => row(n, true)).join('') : '<div class="empty">Nothing for you right now.</div>'}</div>
+      <div class="section-title">You've sent</div><div class="card">${sent.length ? sent.map((n) => row(n, false)).join('') : '<div class="empty">Send Zoe or Nana a reminder and you\'ll see here when they\'ve done it.</div>'}</div>`;
+  }
+  function nudgeSheet() {
+    const to = nudgeWho().find((p) => p.id !== S.me) || nudgeWho()[0];
+    const t = new Date(), at6 = new Date(t); at6.setHours(18, 0, 0, 0);
+    const quick = [['now', 'Now'], ['1h', 'In 1 hour'], ['tonight', at6 > t ? 'Tonight 6pm' : 'Tomorrow 6pm'], ['tomorrow', 'Tomorrow 9am'], ['pick', 'Pick a time']];
+    const later = new Date(t.getTime() + 3600e3);
+    openSheet(`<form id="nudgeForm"><div class="sheet-head"><h2>Send a reminder</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>
+      <div class="f-l">Who for</div><div class="picks" style="margin-bottom:14px">${nudgeWho().map((p) => `<button type="button" class="pick" data-single="to" data-v="${p.id}" aria-pressed="${p.id === to.id}"><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}</div><input type="hidden" name="to" value="${esc(to.id)}">
+      <label class="f"><span>Reminder</span><input type="text" name="message" required maxlength="300" placeholder="e.g. Pick up Buster's food"></label>
+      <div class="f-l">When</div><div class="picks" style="margin-bottom:14px">${quick.map(([k, l]) => `<button type="button" class="pick" data-nudgewhen="${k}" aria-pressed="${k === 'now'}">${l}</button>`).join('')}</div><input type="hidden" name="when" value="now">
+      <div class="f-row nudge-pick" hidden><label class="f"><span>Date</span><input type="date" name="date" value="${iso(later)}"></label><label class="f"><span>Time</span><input type="time" name="time" value="${fmtT(later)}"></label></div>
+      <label class="f"><span>Repeats</span><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+      <p class="err" id="nudgeErr" hidden></p>
+      <div class="sheet-actions"><button class="btn pink" type="submit">Send reminder</button></div></form>`);
+  }
+  function nudgeWhen(f) {
+    const t = new Date(), k = f.elements.when.value;
+    if (k === 'now') return t;
+    if (k === '1h') return new Date(t.getTime() + 3600e3);
+    if (k === 'tonight') { const d = new Date(t); d.setHours(18, 0, 0, 0); if (d <= t) d.setDate(d.getDate() + 1); return d; }
+    if (k === 'tomorrow') { const d = new Date(t); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; }
+    return new Date(f.elements.date.value + 'T' + (f.elements.time.value || '09:00'));
+  }
+
   const HOME = [
+    ['nudges', '🔔', 'Reminders', () => { const n = nudgesForMe().length; return n ? n + ' for you' : 'Nudge each other'; }],
     ['shifts', '💼', 'Work shifts', () => { const o = occurrences(todayD(), addDays(todayD(), 30)).find((x) => shiftPeople().some((p) => isShift(x.e, p.id))); return o ? o.e.title.split(' working')[0] + ' ' + dayLabel(o.start).toLowerCase() + ' ' + fmtT(o.start) : 'Add the rota'; }],
     ['notices', '📌', 'Noticeboard', () => { const n = S.d.notices.length; return n ? n + ' note' + (n > 1 ? 's' : '') : 'Leave a note'; }],
     ['school', '🏫', 'School', () => { const n = S.d.school.filter((s) => (s.ends_on || s.starts_on) >= todayS()).length; return n + ' coming up'; }],
@@ -736,7 +828,7 @@
     ['settings', '⚙️', 'Settings', () => 'People, logins, Google']
   ];
   function vHome() {
-    if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}More</button>` + ({ shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
+    if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}More</button>` + ({ nudges: vNudges, shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
     return header('More') + `<div class="tiles">${HOME.map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
   }
   function listCard(title, addAttr, items, emptyMsg) {
@@ -937,6 +1029,14 @@
     // home
     if (d.pin) { const n = S.d.notices.find((x) => x.id === d.pin); await upd('notices', { id: n.id }, { pinned: !n.pinned }); return; }
     if (d.delnotice) { if (!confirmInline(t, 'Delete?')) return; await del('notices', { id: d.delnotice }); return; }
+    if (d.nudgewhen) { const f = t.closest('form'); f.querySelectorAll('[data-nudgewhen]').forEach((b) => b.setAttribute('aria-pressed', b === t)); f.elements.when.value = d.nudgewhen; f.querySelector('.nudge-pick').hidden = d.nudgewhen !== 'pick'; return; }
+    if (d.nudgedone) {
+      const n = S.d.nudges.find((x) => x.id === d.nudgedone); t.disabled = true;
+      try { await nudgeFn({ kind: 'done', id: d.nudgedone, by: meName() }); await load(['nudges']); render(); toast(n && n.from_person && n.from_person !== n.to_person ? personName(n.from_person) + "'s been told it's done" : 'Done'); }
+      catch (e) { toast(e.message); t.disabled = false; }
+      return;
+    }
+    if (d.nudgedel) { if (!confirmInline(t, 'Delete?')) return; await del('nudges', { id: d.nudgedel }); return; }
     if (d.shiftwho) { S.shiftWho = d.shiftwho; S.shiftType = null; S.shiftSel = []; render(); return; }
     if (d.stype) { S.shiftType = S.shiftType === d.stype ? null : d.stype; if (!S.shiftType) S.shiftSel = []; render(); return; }
     if (d.shiftmove) { const m = new Date(S.shiftMonth); m.setDate(1); m.setMonth(m.getMonth() + Number(d.shiftmove)); S.shiftMonth = m; render(); return; }
@@ -959,6 +1059,10 @@
       case 'newEvent': return eventSheet(null, S.tab === 'cal' && S.calView !== 'list' ? iso(new Date(S.calAnchor)) : undefined);
       case 'calToday': S.calAnchor = new Date(); render(); return;
       case 'oneShift': return oneShiftSheet(todayS());
+      case 'newNudge': return nudgeSheet();
+      case 'alertsOn': return alertsOn();
+      case 'alertsTest': try { const r = await nudgeFn({ kind: 'test', person: S.alerts.person }); toast(r.sent ? 'Test sent' : 'No phone found for alerts'); } catch (e) { toast(e.message); } return;
+      case 'alertsOff': try { const s = S.alerts.sub; await nudgeFn({ kind: 'unsubscribe', endpoint: s.endpoint }); } catch (e) { /* gone */ } S.alerts = { state: 'off' }; render(); toast('Reminder alerts off on this phone'); return;
       case 'editTypes': return editTypesSheet();
       case 'clearShiftSel': S.shiftSel = []; render(); return;
       case 'delSType': if (!confirmInline(t, 'Sure?')) return; await del('shift_types', { id: d.id }); if (S.shiftType === d.id) { S.shiftType = null; S.shiftSel = []; } closeSheet(); return;
@@ -1034,6 +1138,19 @@
           const sid = f.dataset.id;
           if (f.dataset.series && sid && sid.startsWith('g:')) { if (sub) sub.disabled = false; return askScope('Change just this one, or every one?', (scope) => saveEvent(f, scope)); }
           return await saveEvent(f, 'one');
+        }
+        case 'nudgeForm': {
+          const due = nudgeWhen(f);
+          if (isNaN(due)) { const x = f.querySelector('#nudgeErr'); x.textContent = 'Pick a date and time'; x.hidden = false; if (sub) sub.disabled = false; return; }
+          const now = v('when') === 'now';
+          const { data, error } = await sb.from('fam_nudges').insert({ to_person: v('to'), from_person: S.me, message: v('message'), due_at: due.toISOString(), next_due: due.toISOString(), repeat: v('repeat') }).select().single();
+          if (error) { const x = f.querySelector('#nudgeErr'); x.textContent = error.message; x.hidden = false; if (sub) sub.disabled = false; return; }
+          let sentN = null;
+          if (now) { try { sentN = (await nudgeFn({ kind: 'send_now', id: data.id })).sent; } catch (e) { /* the minute job will pick it up */ } }
+          await load(['nudges']); closeSheet();
+          const who = v('to') === S.me ? 'you' : personName(v('to'));
+          toast(now ? (sentN === 0 ? 'Saved, but ' + who + " hasn't turned on alerts yet" : 'Sent to ' + who) : 'Reminder set for ' + who + ', ' + dayLabel(due).toLowerCase() + ' ' + fmtT(due));
+          return;
         }
         case 'stypeForm': {
           const row = { name: v('name'), starts: v('starts'), ends: v('ends') };
@@ -1164,6 +1281,8 @@
     }
   });
   setInterval(() => { if (document.visibilityState === 'visible' && S.member && $sheet.hidden) syncCal(true); }, 10 * 60e3);
+  // tapping a reminder alert opens Reminders (the app may already be open)
+  window.addEventListener('hashchange', () => { if (/^#nudges/.test(location.hash)) { S.tab = 'home'; S.sub = 'nudges'; if (S.member) { load(['nudges']).then(render); } } });
   (async () => { const { data } = await sb.auth.getSession(); if (!data.session) { S.session = null; render(); } })();
   if ('serviceWorker' in navigator) {
     // when a new version takes over, reload once so the phone shows it straight away

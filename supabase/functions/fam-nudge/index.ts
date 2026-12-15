@@ -1,0 +1,132 @@
+// fam-nudge: reminders one Dunn Hub person sets for another, delivered as phone alerts.
+// Callers: a family member (email in fam_members, or info@dunnworks.io) or pg_cron (x-cron = fam_private 'cron').
+//   'subscribe'   {person, sub}  this phone gets alerts for that person (a phone belongs to whoever set it last)
+//   'unsubscribe' {endpoint}     stop alerts on this phone
+//   'status'      {endpoint}     which person this phone gets alerts for, if any
+//   'send_now'    {id}           send a reminder straight away
+//   'done'        {id, by}       tick it off and tell the sender
+//   'test'        {person}       a test alert to that person's phones
+//   'tick'        (cron, every minute) send every reminder whose time has come; repeating ones roll on
+// Uses the same VAPID keys as Money (fam_private money_vapid_*), so one phone subscription serves both.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import webpush from "npm:web-push@3.6.7";
+
+const OWNER = "info@dunnworks.io";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+type Nudge = { id: string; to_person: string; from_person: string | null; message: string; repeat: string; next_due: string; last_sent_at: string | null; done_at: string | null };
+
+async function names() {
+  const { data } = await db.from("fam_people").select("id,name");
+  return new Map(((data || []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+}
+async function pushTo(person: string, msg: { title: string; body: string; tag?: string; url?: string }) {
+  const { data: subs } = await db.from("fam_push").select("*").eq("person", person);
+  let n = 0;
+  await Promise.all(((subs || []) as { endpoint: string; p256dh: string; auth: string }[]).map(async (s) => {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ url: "./#nudges", ...msg }), { TTL: 24 * 3600, urgency: "high" });
+      n++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await db.from("fam_push").delete().eq("endpoint", s.endpoint);
+    }
+  }));
+  return n;
+}
+function roll(iso: string, repeat: string) {
+  const d = new Date(iso), now = Date.now();
+  // step on in whole days / months on the London calendar so the clock time stays put across BST changes
+  for (let i = 0; i < 1000 && d.getTime() <= now; i++) {
+    if (repeat === "daily") d.setUTCDate(d.getUTCDate() + 1);
+    else if (repeat === "weekly") d.setUTCDate(d.getUTCDate() + 7);
+    else d.setUTCMonth(d.getUTCMonth() + 1);
+  }
+  return d.toISOString();
+}
+async function deliver(n: Nudge, nm: Map<string, string>) {
+  const from = n.from_person && n.from_person !== n.to_person ? nm.get(n.from_person) ?? n.from_person : null;
+  const sent = await pushTo(n.to_person, { title: from ? `🔔 From ${from}` : "🔔 Reminder", body: n.message, tag: "nudge-" + n.id });
+  const upd: Record<string, unknown> = { last_sent_at: new Date().toISOString() };
+  if (n.repeat !== "none") { upd.next_due = roll(n.next_due, n.repeat); upd.done_at = null; upd.done_by = null; }
+  await db.from("fam_nudges").update(upd).eq("id", n.id);
+  return sent;
+}
+
+async function caller(req: Request) {
+  const cron = req.headers.get("x-cron");
+  if (cron) {
+    const { data } = await db.from("fam_private").select("v").eq("k", "cron").maybeSingle();
+    return data?.v && data.v === cron ? "cron" : null;
+  }
+  const t = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: u } = await db.auth.getUser(t);
+  const email = u?.user?.email?.toLowerCase();
+  if (!email) return null;
+  if (email === OWNER) return email;
+  const { data: m } = await db.from("fam_members").select("email").eq("email", email).maybeSingle();
+  return m ? email : null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const who = await caller(req);
+  if (!who) return json({ error: "Family members only" }, 403);
+  let b: Record<string, unknown> = {};
+  try { b = await req.json(); } catch { /* empty */ }
+  const { data: keys } = await db.from("fam_private").select("k,v").in("k", ["money_vapid_public", "money_vapid_private"]);
+  const k = Object.fromEntries(((keys || []) as { k: string; v: string }[]).map((r) => [r.k, r.v]));
+  if (!k.money_vapid_public || !k.money_vapid_private) return json({ error: "Phone alerts aren't set up" }, 500);
+  webpush.setVapidDetails("mailto:info@dunnworks.io", k.money_vapid_public, k.money_vapid_private);
+
+  try {
+    if (b.kind === "tick") {
+      if (who !== "cron") return json({ error: "not allowed" }, 403);
+      const { data } = await db.from("fam_nudges").select("*").lte("next_due", new Date().toISOString()).limit(200);
+      const due = ((data || []) as Nudge[]).filter((n) =>
+        (!n.last_sent_at || n.last_sent_at < n.next_due) && (n.repeat !== "none" || !n.done_at));
+      const nm = await names();
+      let sent = 0;
+      for (const n of due) sent += await deliver(n, nm);
+      return json({ ok: true, due: due.length, sent });
+    }
+    if (who === "cron") return json({ error: "not allowed" }, 403);
+
+    if (b.kind === "subscribe") {
+      const s = b.sub as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      const person = String(b.person || "");
+      if (!s?.endpoint || !s.keys?.p256dh || !s.keys?.auth || !person) return json({ error: "bad subscription" }, 400);
+      const { error } = await db.from("fam_push").upsert({ endpoint: s.endpoint, person, p256dh: s.keys.p256dh, auth: s.keys.auth, created_at: new Date().toISOString() });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+    if (b.kind === "unsubscribe") { await db.from("fam_push").delete().eq("endpoint", String(b.endpoint || "")); return json({ ok: true }); }
+    if (b.kind === "status") {
+      const { data } = await db.from("fam_push").select("person").eq("endpoint", String(b.endpoint || "")).maybeSingle();
+      return json({ person: data?.person ?? null, key: k.money_vapid_public });
+    }
+    if (b.kind === "key") return json({ key: k.money_vapid_public });
+    if (b.kind === "test") {
+      const n = await pushTo(String(b.person || ""), { title: "🔔 Dunn Hub", body: "Alerts are working on this phone.", tag: "test" });
+      return json({ ok: true, sent: n });
+    }
+    if (b.kind === "send_now" || b.kind === "done") {
+      const { data: n } = await db.from("fam_nudges").select("*").eq("id", String(b.id || "")).maybeSingle();
+      if (!n) return json({ error: "Reminder not found" }, 404);
+      const nm = await names();
+      if (b.kind === "send_now") return json({ ok: true, sent: await deliver(n as Nudge, nm) });
+      const by = String(b.by || "").slice(0, 40) || null;
+      await db.from("fam_nudges").update({ done_at: new Date().toISOString(), done_by: by }).eq("id", n.id);
+      let told = 0;
+      if (n.from_person && n.from_person !== n.to_person) {
+        told = await pushTo(n.from_person, { title: `✅ ${nm.get(n.to_person) ?? "Done"}${nm.get(n.to_person) ? " has done it" : ""}`, body: n.message, tag: "nudge-done-" + n.id });
+      }
+      return json({ ok: true, told });
+    }
+    return json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
+  }
+});
