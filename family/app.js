@@ -59,6 +59,8 @@
   const setting = (k, dflt) => { const r = S.d.settings.find((s) => s.key === k); return r ? r.value : dflt; };
   const meName = () => (S.me ? personName(S.me) : (S.user && S.user.email) || '');
   const dot = (id, sm) => { const p = person(id); return `<span class="dot${sm ? ' sm' : ''}" style="background:${esc(p.colour)}">${sm ? '' : p.kind === 'pet' ? '🐾' : esc(p.name[0])}</span>`; };
+  // everyone on an event, each name kept with its colour dot, always on their own line under the title
+  const whoLine = (ids) => `<span class="meta who-line">${(ids && ids.length ? ids : ['family']).map((p) => `<span class="who">${dot(p, true)}${esc(personName(p))}</span>`).join('')}</span>`;
 
   const I = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const ICON = {
@@ -301,7 +303,7 @@
     return `<button class="ev${e.sync_status !== 'synced' ? ' local' : ''}" data-ev="${esc(e.id)}" data-day="${o.day}">
       <span class="bar">${bars}</span><span class="time">${time}</span>
       <span class="body"><span class="title">${esc(e.title)}</span>
-      <span class="meta">${ppl.map((p) => dot(p, true) + esc(personName(p))).join(' ')}${e.location ? ' · ' + esc(e.location) : ''} ${lift}${clash}</span></span></button>`;
+      ${whoLine(ppl)}${e.location ? `<span class="meta where">📍 ${esc(e.location)}</span>` : ''}${lift || clash ? `<span class="meta">${lift}${clash}</span>` : ''}</span></button>`;
   }
 
   // ------------------------------------------------------------------ CALENDAR
@@ -314,7 +316,7 @@
     const bd = birthdaysOn(ds);
     return {
       n: list.length + sch.length + bd.length,
-      html: sch.map((s) => `<button class="ev school" data-school="${s.id}"><span class="time">School</span><span class="body"><span class="title">${esc(s.title)}</span><span class="meta">${(s.people || []).map((p) => dot(p, true) + esc(personName(p))).join(' ')}${s.notes ? ' · ' + esc(s.notes) : ''}</span></span></button>`).join('') +
+      html: sch.map((s) => `<button class="ev school" data-school="${s.id}"><span class="time">School</span><span class="body"><span class="title">${esc(s.title)}</span>${whoLine(s.people || [])}${s.notes ? `<span class="meta where">${esc(s.notes)}</span>` : ''}</span></button>`).join('') +
         bd.map((b) => `<div class="ev bday"><span class="time">🎂</span><span class="body"><span class="title">${esc(b.name)}'s birthday${b.year ? ' (' + (d.getFullYear() - b.year) + ')' : ''}</span></span></div>`).join('') +
         list.map((o) => evRow(o, cl)).join('')
     };

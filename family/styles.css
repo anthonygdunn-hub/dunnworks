@@ -437,3 +437,8 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
   body:has(.tabs) .toast { bottom: 32px; margin-left: 108px; }
   .shift-bar { bottom: 0; }
 }
+
+/* event people / place lines: every name stays with its dot, same layout everywhere */
+.ev .meta.who-line { gap: 4px 12px; }
+.ev .who { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ev .meta.where { display: block; }
