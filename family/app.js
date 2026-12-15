@@ -121,6 +121,87 @@
   }
 
   // ------------------------------------------------------------------ calendar maths
+
+  // ------------------------------------------------------------------ REPEAT RULES (events, to-dos, reminders)
+  // rule = { freq: none|daily|weekly|monthly|yearly, n: every n, days: ['MO'..] (weekly), until: 'yyyy-mm-dd' | null, count: n | null }
+  const WD = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], WD_L = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const FREQ_UNIT = { daily: ['day', 'days'], weekly: ['week', 'weeks'], monthly: ['month', 'months'], yearly: ['year', 'years'] };
+  function normRule(freq, n, days, until, count) {
+    if (!freq || freq === 'none') return { freq: 'none', n: 1, days: [], until: null, count: null };
+    if (freq === 'fortnightly') { freq = 'weekly'; n = Math.max(Number(n) || 1, 2); }
+    return { freq, n: Math.max(1, Number(n) || 1), days: days || [], until: until || null, count: count ? Number(count) : null };
+  }
+  function ruleText(r) {
+    if (r.freq === 'none') return 'Does not repeat';
+    const u = FREQ_UNIT[r.freq];
+    let t = r.n > 1 ? `Every ${r.n} ${u[1]}` : { daily: 'Every day', weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' }[r.freq];
+    if (r.freq === 'weekly' && r.days.length) t += ' on ' + r.days.map((d) => WD_L[WD.indexOf(d)]).join(', ');
+    if (r.count) t += `, ${r.count} time${r.count === 1 ? '' : 's'}`; else if (r.until) t += ' until ' + fmtD(parse(r.until)) + ' ' + parse(r.until).getFullYear();
+    return t;
+  }
+  // every occurrence from the first one, in order, until `to` (Date) or the rule ends
+  function ruleEach(start, r, to, fn) {
+    if (r.freq === 'none') { if (start <= to) fn(start); return; }
+    const end = r.until ? addDays(parse(r.until), 1) : null; let i = 0;
+    const take = (d) => { if (d > to || (end && d >= end) || (r.count && i >= r.count)) return false; i++; fn(d); return true; };
+    if (r.freq === 'weekly' && r.days.length) {
+      const idx = r.days.map((d) => WD.indexOf(d)).filter((x) => x >= 0).sort((a, b) => a - b);
+      const mon = new Date(start); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+      for (let w = 0; w < 3000; w += r.n) for (const k of idx) { const d = new Date(mon); d.setDate(mon.getDate() + w * 7 + k); if (d < start) continue; if (!take(d)) return; }
+      return;
+    }
+    for (let k = 0; k < 3000; k++) {
+      const d = new Date(start);
+      if (r.freq === 'daily') d.setDate(d.getDate() + k * r.n); else if (r.freq === 'weekly') d.setDate(d.getDate() + 7 * k * r.n);
+      else if (r.freq === 'yearly') d.setFullYear(d.getFullYear() + k * r.n); else d.setMonth(d.getMonth() + k * r.n);
+      if (!take(d)) return;
+    }
+  }
+  // next occurrence strictly after `after`, or null if the rule has finished
+  function ruleNext(start, r, after) { let hit = null; ruleEach(start, r, addDays(after, 4000), (d) => { if (!hit && d > after) hit = d; }); return hit; }
+  const evRule = (e) => normRule(e.recurrence, e.rec_interval, e.rec_days, e.until_date, e.rec_count);
+  const todoRule = (t) => normRule(t.repeat, t.rep_interval, t.rep_days, t.rep_until, t.rep_count);
+  const nudgeRule = (n) => normRule(n.repeat, n.rep_interval, n.rep_days, n.rep_until, n.rep_count);
+  const repCols = (r) => ({ repeat: r.freq, rep_interval: r.n, rep_days: r.freq === 'weekly' && r.days.length ? r.days : null, rep_until: r.until, rep_count: r.count });
+  // weekdays move with an alert that's set days before the due date
+  const shiftDays = (days, by) => (days || []).map((d) => WD[(((WD.indexOf(d) + by) % 7) + 7) % 7]);
+
+  function repeatBox(r, startDay) {
+    const def = startDay ? WD[(parse(startDay).getDay() + 6) % 7] : null;
+    const days = r.days.length ? r.days : def ? [def] : [];
+    const ends = r.count ? 'count' : r.until ? 'until' : 'never';
+    return `<div class="rep" data-rep>
+      <label class="f"><span>Repeats</span><select name="rep_freq">${[['none', 'Does not repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="rep-more" ${r.freq === 'none' ? 'hidden' : ''}>
+        <div class="rep-every"><span>Every</span><input type="number" name="rep_n" min="1" max="99" inputmode="numeric" value="${r.n}"><span class="rep-unit">${r.freq !== 'none' ? FREQ_UNIT[r.freq][r.n > 1 ? 1 : 0] : ''}</span></div>
+        <div class="rep-days" ${r.freq === 'weekly' ? '' : 'hidden'}><div class="f-l">On</div><div class="wd-picks">${WD.map((d, i) => `<button type="button" class="wd" data-wd="${d}" aria-pressed="${days.includes(d)}">${WD_L[i].slice(0, 2)}</button>`).join('')}</div></div>
+        <div class="f-l">Ends</div><div class="seg rep-ends">${[['never', 'Never'], ['until', 'On a date'], ['count', 'After']].map(([k, l]) => `<button type="button" data-repends="${k}" aria-pressed="${ends === k}">${l}</button>`).join('')}</div>
+        <input type="hidden" name="rep_ends" value="${ends}">
+        <label class="f rep-until" ${ends === 'until' ? '' : 'hidden'}><span>Last date</span><input type="date" name="rep_until" value="${esc(r.until || '')}"></label>
+        <div class="rep-every rep-count" ${ends === 'count' ? '' : 'hidden'}><span>After</span><input type="number" name="rep_count" min="1" max="999" inputmode="numeric" value="${r.count || 10}"><span>times</span></div>
+        <p class="rep-sum"></p>
+      </div></div>`;
+  }
+  function readRepeat(f) {
+    const box = f.querySelector('[data-rep]'); if (!box) return null;
+    const freq = f.rep_freq.value; if (freq === 'none') return normRule('none');
+    const ends = f.rep_ends.value;
+    const days = freq === 'weekly' ? [...box.querySelectorAll('.wd[aria-pressed="true"]')].map((b) => b.dataset.wd) : [];
+    return normRule(freq, f.rep_n.value, days, ends === 'until' ? f.rep_until.value || null : null, ends === 'count' ? f.rep_count.value : null);
+  }
+  function repeatRefresh(f) {
+    const box = f.querySelector('[data-rep]'); if (!box) return;
+    const freq = f.rep_freq.value, r = readRepeat(f);
+    box.querySelector('.rep-more').hidden = freq === 'none';
+    box.querySelector('.rep-days').hidden = freq !== 'weekly';
+    if (freq !== 'none') box.querySelector('.rep-unit').textContent = FREQ_UNIT[freq][r.n > 1 ? 1 : 0];
+    const ends = f.rep_ends.value;
+    box.querySelector('.rep-until').hidden = ends !== 'until'; box.querySelector('.rep-count').hidden = ends !== 'count';
+    box.querySelector('.rep-sum').textContent = freq === 'none' ? '' : ruleText(r);
+  }
+  document.addEventListener('input', (e) => { const f = e.target.closest('form'); if (f && f.querySelector('[data-rep]') && e.target.closest('[data-rep]')) repeatRefresh(f); });
+  document.addEventListener('change', (e) => { const f = e.target.closest('form'); if (f && f.querySelector('[data-rep]') && e.target.closest('[data-rep]')) repeatRefresh(f); });
+
   const STEP = { weekly: [7, 'd'], fortnightly: [14, 'd'], monthly: [1, 'm'], yearly: [12, 'm'] };
   function occurrences(from, to) {
     const out = [];
@@ -128,7 +209,7 @@
       if (e.all_day) {
         const s = parse(e.start_date), endEx = e.end_date ? parse(e.end_date) : addDays(s, 1);
         const push = (s0, e0) => { for (let d = new Date(Math.max(s0, from)); d < e0 && d <= to; d = addDays(d, 1)) out.push({ e, day: iso(d), allDay: true, start: d, end: d, span: daysBetween(s0, e0) }); };
-        if (e.recurrence && STEP[e.recurrence]) { stepRecur(e, s, to, (d) => push(d, addDays(d, daysBetween(s, endEx)))); } else push(s, endEx);
+        if (e.recurrence && !e.series_id && e.id.startsWith('l:')) { ruleEach(s, evRule(e), to, (d) => push(d, addDays(d, daysBetween(s, endEx)))); } else push(s, endEx);
       } else {
         if (!e.starts_at) continue;
         const s = new Date(e.starts_at), en = e.ends_at ? new Date(e.ends_at) : s;
@@ -143,7 +224,7 @@
             out.push({ e, day: iso(day), allDay: i > 0 && i < days, start: i === 0 ? d : day, end: endD, part: i === 0 ? 'start' : i === days ? 'end' : 'mid', idx: i, cont: i > 0, span: days + 1 });
           }
         };
-        if (e.recurrence && STEP[e.recurrence]) stepRecur(e, s, addDays(to, 1), push); else push(s);
+        if (e.recurrence && !e.series_id && e.id.startsWith('l:')) ruleEach(s, evRule(e), addDays(to, 1), push); else push(s);
       }
     }
     return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (b.allDay - a.allDay) || (a.start - b.start)));
@@ -415,7 +496,7 @@
         <label class="f timed-only" ${e.all_day ? 'hidden' : ''}><span>Starts</span><input type="time" name="start" value="${fmtT(start)}"></label></div>
       <div class="f-row"><label class="f"><span>To</span><input type="date" name="date_end" required value="${iso(end || start)}"></label>
         <label class="f timed-only" ${e.all_day ? 'hidden' : ''}><span>Ends</span><input type="time" name="end" value="${fmtT(end || start)}"></label></div>
-      ${isNew || e.id.startsWith('l:') ? `<label class="f"><span>Repeats</span><select name="recurrence">${[['', 'Does not repeat'], ['weekly', 'Every week'], ['fortnightly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${(e.recurrence || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : (series ? '<p class="muted small">This one repeats. When you save you can change just this date or every one.</p>' : '')}
+      ${repeatBox(evRule(e), iso(start))}${series ? '<p class="muted small" style="margin-top:-6px">This one repeats. When you save, pick <b>All of them</b> to change the repeat.</p>' : ''}
       <label class="f"><span>🔔 Phone alert</span><select name="remind_mins">${EV_ALERTS.map(([v, l]) => `<option value="${v}" ${String(e.remind_mins ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="remind-only" ${e.remind_mins == null ? 'hidden' : ''}><div class="f-l">Who gets the alert</div><div class="picks" style="margin-bottom:6px">${nudgeWho().map((p) => `<button type="button" class="pick" data-multi="remind_who" data-v="${p.id}" aria-pressed="${remindWho(e).includes(p.id)}"><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}</div>
         <p class="muted small" style="margin:0 0 14px">All-day events alert at 9am. Repeating events alert every time.</p><input type="hidden" name="remind_who" value="${esc(remindWho(e).join(','))}"></div>
@@ -439,7 +520,7 @@
   function readEvent(f) {
     const ev = { id: f.dataset.id || undefined, title: f.elements.title.value.trim(), all_day: f.all_day.checked, location: f.location.value.trim(), notes: f.notes.value.trim(),
       people: f.people.value ? f.people.value.split(',') : ['family'], needs_lift: f.needs_lift.checked, driver: f.needs_lift.checked ? (f.driver.value || null) : null, pickup: f.needs_lift.checked ? (f.pickup.value || null) : null,
-      recurrence: f.recurrence ? (f.recurrence.value || null) : undefined,
+      ...(() => { const r = readRepeat(f); return r && r.freq !== 'none' ? { recurrence: r.freq, rec_interval: r.n, rec_days: r.freq === 'weekly' && r.days.length ? r.days : null, until_date: r.until, rec_count: r.count } : { recurrence: null, rec_interval: null, rec_days: null, until_date: null, rec_count: null }; })(),
       remind_mins: f.remind_mins.value === '' ? null : Number(f.remind_mins.value), remind_who: f.remind_mins.value === '' ? null : (f.remind_who.value ? f.remind_who.value.split(',') : [S.me]) };
     if (ev.all_day) { ev.start_date = f.date.value; ev.end_date = iso(addDays(parse(f.date_end.value || f.date.value), 1)); }
     else {
@@ -452,6 +533,8 @@
   }
   async function saveEvent(f, scope) {
     const ev = readEvent(f);
+    // a repeat change only goes to the whole series; editing one date leaves the repeat alone
+    if (f.dataset.series && (f.dataset.id || '').startsWith('g:') && scope !== 'all') ['recurrence', 'rec_interval', 'rec_days', 'until_date', 'rec_count'].forEach((k) => delete ev[k]);
     if (!ev.title) return;
     const btns = f.querySelectorAll('button'); btns.forEach((b) => { b.disabled = true; });
     try {
@@ -752,7 +835,7 @@
     const bits = [];
     if (t.assignee) bits.push(`<span class="dot sm" style="background:${esc(person(t.assignee).colour)}"></span>${esc(personName(t.assignee))}`);
     if (t.due_on) { const n = daysBetween(todayD(), parse(t.due_on)); bits.push(`<span style="${!t.done_at && n < 0 ? 'color:var(--red);font-weight:600' : ''}">${n < 0 && !t.done_at ? 'Overdue · ' : ''}${dayLabel(parse(t.due_on))}${t.due_time ? ' ' + t.due_time.slice(0, 5) : ''}</span>`); }
-    if (t.repeat !== 'none') bits.push('🔁 ' + TODO_REPEATS.find((r) => r[0] === t.repeat)[1].toLowerCase());
+    if (t.repeat !== 'none') bits.push('🔁 ' + ruleText(todoRule(t)).toLowerCase() + (t.rep_count ? ` (${t.rep_done || 0} done)` : ''));
     if (t.alert_at) bits.push('🔔 ' + fmtT(new Date(t.alert_at)));
     if (t.on_calendar) bits.push('📅');
     const st = t.subtasks || []; if (st.length) bits.push(`☑️ ${st.filter((s) => s.done).length}/${st.length}`);
@@ -792,7 +875,7 @@
       <label class="f"><span>What needs doing</span><input type="text" name="title" required maxlength="200" value="${esc(t.title || '')}" placeholder="e.g. Book Buster's jabs"></label>
       <div class="f-l">Who's doing it</div><div class="picks" style="margin-bottom:14px">${who.map((p) => `<button type="button" class="pick" data-single="assignee" data-v="${p.id}" aria-pressed="${(t.assignee || '') === p.id}">${p.colour ? `<span class="dot sm" style="background:${esc(p.colour)}"></span>` : ''}${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}</div><input type="hidden" name="assignee" value="${esc(t.assignee || '')}">
       <div class="f-row"><label class="f"><span>Due</span><input type="date" name="due_on" value="${esc(t.due_on || '')}"></label><label class="f"><span>Time (optional)</span><input type="time" name="due_time" value="${esc(t.due_time ? t.due_time.slice(0, 5) : '')}"></label></div>
-      <label class="f"><span>Repeats</span><select name="repeat">${TODO_REPEATS.map(([v, l]) => `<option value="${v}" ${t.repeat === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${repeatBox(todoRule(t), t.due_on || todayS())}
       <label class="f"><span>Phone alert</span><select name="alert">${TODO_ALERTS.map(([v, l]) => `<option value="${v}" ${alertSel === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="f-row todo-custom" ${alertSel === 'custom' ? '' : 'hidden'}><label class="f"><span>Alert date</span><input type="date" name="alert_date" value="${iso(al)}"></label><label class="f"><span>Alert time</span><input type="time" name="alert_time" value="${fmtT(al)}"></label></div>
       <p class="muted small todo-alert-note" ${alertSel ? '' : 'hidden'} style="margin:-6px 0 12px">Buzzes whoever it's for. Kids' to-dos buzz you instead.</p>
@@ -815,7 +898,9 @@
     if (!t.alert_at || t.done_at) return;
     const at = new Date(t.alert_at);
     if (t.repeat === 'none' && at < new Date(Date.now() - 60e3)) return;
-    await sb.from('fam_nudges').insert({ todo_id: t.id, to_person: alertWho(t), from_person: S.me, message: t.title.slice(0, 300), due_at: at.toISOString(), next_due: at.toISOString(), repeat: t.repeat });
+    const r = todoRule(t), off = t.due_on ? daysBetween(parse(t.due_on), parse(iso(at))) : 0;
+    await sb.from('fam_nudges').insert({ todo_id: t.id, to_person: alertWho(t), from_person: S.me, message: t.title.slice(0, 300), due_at: at.toISOString(), next_due: at.toISOString(),
+      repeat: r.freq, rep_interval: r.n, rep_days: r.freq === 'weekly' && r.days.length ? shiftDays(r.days, off) : null, rep_until: r.until ? iso(addDays(parse(r.until), off)) : null, rep_count: r.count ? Math.max(1, r.count - (t.rep_done || 0)) : null });
   }
   // keep the to-do's calendar entry in step (goes to Google through fam-cal)
   async function syncTodoCal(t) {
@@ -823,7 +908,7 @@
     const ex = evs[0];
     if (!t.on_calendar || !t.due_on) { if (ex) await cal({ action: 'delete', id: ex.id, scope: ex.series_id ? 'all' : 'one' }); return; }
     const ev = { title: '☑️ ' + t.title, people: [t.assignee || 'family'], notes: t.notes || '', location: '', needs_lift: false, driver: null, pickup: null, todo_id: t.id,
-      recurrence: ['weekly', 'fortnightly', 'monthly', 'yearly'].includes(t.repeat) ? t.repeat : null };
+      ...(() => { const r = todoRule(t); return r.freq === 'none' ? { recurrence: null } : { recurrence: r.freq, rec_interval: r.n, rec_days: r.freq === 'weekly' && r.days.length ? r.days : null, until_date: r.until, rec_count: r.count ? Math.max(1, r.count - (t.rep_done || 0)) : null }; })() };
     if (t.due_time) { const s = todoDue(t); ev.all_day = false; ev.starts_at = s.toISOString(); ev.ends_at = new Date(s.getTime() + 30 * 60e3).toISOString(); }
     else { ev.all_day = true; ev.start_date = t.due_on; ev.end_date = iso(addDays(parse(t.due_on), 1)); }
     if (ex) { ev.id = ex.id; if (ex.series_id) delete ev.recurrence; }
@@ -832,9 +917,13 @@
   async function saveTodo(f) {
     const v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
     const id = f.dataset.id, old = S.d.todos.find((x) => x.id === id);
-    const row = { title: v('title'), assignee: v('assignee') || null, due_on: v('due_on') || null, due_time: v('due_time') || null, repeat: v('repeat'),
+    const row = { title: v('title'), assignee: v('assignee') || null, due_on: v('due_on') || null, due_time: v('due_time') || null, ...repCols(readRepeat(f)),
       on_calendar: f.on_calendar.checked, notes: v('notes') || null, subtasks: readSubs(f), updated_at: new Date().toISOString() };
     const err = (m) => { const x = f.querySelector('#todoErr'); x.textContent = m; x.hidden = false; };
+    if (row.repeat !== 'none' && !row.due_on) return err('Pick a due date for a repeating to-do. That\'s when it starts.');
+    // a new or changed repeat starts again from this due date
+    const rk = (x) => JSON.stringify([x.repeat, x.rep_interval, x.rep_days, x.rep_until, x.rep_count, x.due_on]);
+    if (!old || rk(old) !== rk(row)) { row.rep_start = row.due_on; row.rep_done = 0; }
     if (row.on_calendar && !row.due_on) return err('Pick a due date to put it on the calendar.');
     const a = v('alert');
     if (a === 'custom') row.alert_at = new Date(v('alert_date') + 'T' + (v('alert_time') || '09:00')).toISOString();
@@ -853,9 +942,15 @@
     const t = S.d.todos.find((x) => x.id === id); if (!t) return;
     if (t.done_at) { await upd('todos', { id }, { done_at: null, done_by: null }); await syncTodoAlert(Object.assign({}, t, { done_at: null })); await load(['nudges']); return; }
     if (t.repeat !== 'none' && t.due_on) {
-      let next = stepDate(t.due_on, t.repeat); while (next <= todayS()) next = stepDate(next, t.repeat);
-      const shift = daysBetween(parse(t.due_on), parse(next));
-      const patch = { due_on: next, subtasks: (t.subtasks || []).map((s) => ({ text: s.text, done: false })), updated_at: new Date().toISOString() };
+      const r = todoRule(t), doneN = (t.rep_done || 0) + 1;
+      const after = parse(t.due_on) > todayD() ? parse(t.due_on) : todayD();
+      const nx = r.count && doneN >= r.count ? null : ruleNext(parse(t.rep_start || t.due_on), Object.assign({}, r, { count: null }), after);
+      if (!nx) { // that was the last one
+        await upd('todos', { id }, { done_at: new Date().toISOString(), done_by: meName(), rep_done: doneN });
+        await sb.from('fam_nudges').delete().eq('todo_id', id); await load(['nudges']); toast('Done ✓ That was the last one'); return;
+      }
+      const next = iso(nx), shift = daysBetween(parse(t.due_on), nx);
+      const patch = { due_on: next, rep_done: doneN, subtasks: (t.subtasks || []).map((s) => ({ text: s.text, done: false })), updated_at: new Date().toISOString() };
       if (t.alert_at) patch.alert_at = addDays(new Date(t.alert_at), shift).toISOString();
       await upd('todos', { id }, patch); await syncTodoAlert(Object.assign({}, t, patch)); await load(['nudges']);
       toast('Done ✓ Next one ' + dayLabel(parse(next)).toLowerCase()); return;
@@ -949,7 +1044,7 @@
       <div class="f-l">Who for</div><div class="picks" style="margin-bottom:14px">${nudgeWho().map((p) => `<button type="button" class="pick" data-single="to" data-v="${p.id}" aria-pressed="${p.id === n.to_person}"><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}</div><input type="hidden" name="to" value="${esc(n.to_person)}">
       <label class="f"><span>Reminder</span><input type="text" name="message" required maxlength="300" value="${esc(n.message)}"></label>
       <div class="f-row"><label class="f"><span>Date</span><input type="date" name="date" value="${iso(due)}"></label><label class="f"><span>Time</span><input type="time" name="time" value="${fmtT(due)}"></label></div>
-      <label class="f"><span>Repeats</span><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}" ${n.repeat === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${repeatBox(nudgeRule(n), iso(due))}
       <p class="muted small">Changing the time to later sets it to go off again.</p>
       <div class="sheet-actions"><button class="btn pink" type="submit">Save</button></div></form>`);
   }
@@ -966,7 +1061,7 @@
   function nudgeStatus(n) {
     const due = new Date(n.next_due);
     if (n.done_at) return `✅ Done${n.done_by ? ' by ' + esc(n.done_by) : ''} ${dayLabel(new Date(n.done_at)).toLowerCase()} ${fmtT(new Date(n.done_at))}`;
-    if (n.repeat !== 'none') return `${REPEATS.find((r) => r[0] === n.repeat)[1]} · next ${dayLabel(due).toLowerCase()} ${fmtT(due)}`;
+    if (n.repeat !== 'none') return `${esc(ruleText(nudgeRule(n)))} · next ${dayLabel(due).toLowerCase()} ${fmtT(due)}`;
     if (n.last_sent_at) return `Sent ${dayLabel(new Date(n.last_sent_at)).toLowerCase()} ${fmtT(new Date(n.last_sent_at))} · not done yet`;
     return `Goes off ${dayLabel(due).toLowerCase()} at ${fmtT(due)}`;
   }
@@ -1035,7 +1130,7 @@
       <label class="f"><span>Reminder</span><input type="text" name="message" required maxlength="300" placeholder="e.g. Pick up Buster's food"></label>
       <div class="f-l">When</div><div class="picks" style="margin-bottom:14px">${quick.map(([k, l]) => `<button type="button" class="pick" data-nudgewhen="${k}" aria-pressed="${k === 'now'}">${l}</button>`).join('')}</div><input type="hidden" name="when" value="now">
       <div class="f-row nudge-pick" hidden><label class="f"><span>Date</span><input type="date" name="date" value="${iso(later)}"></label><label class="f"><span>Time</span><input type="time" name="time" value="${fmtT(later)}"></label></div>
-      <label class="f"><span>Repeats</span><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+      ${repeatBox(normRule('none'), todayS())}
       <p class="err" id="nudgeErr" hidden></p>
       <div class="sheet-actions"><button class="btn pink" type="submit">Send reminder</button></div></form>`);
   }
@@ -1192,7 +1287,7 @@
   }
 
   // ------------------------------------------------------------------ sheet
-  function openSheet(html) { $sheetCard.innerHTML = html; $sheetCard.scrollTop = 0; $sheet.hidden = false; $sheetCard.scrollTop = 0; requestAnimationFrame(() => { $sheetCard.scrollTop = 0; }); document.body.style.overflow = 'hidden'; const f = $sheetCard.querySelector('input[type=text]:not([value]), input[type=text][value=""]'); if (f && !('ontouchstart' in window)) f.focus(); }
+  function openSheet(html) { $sheetCard.innerHTML = html; $sheetCard.scrollTop = 0; $sheet.hidden = false; $sheetCard.scrollTop = 0; requestAnimationFrame(() => { $sheetCard.scrollTop = 0; }); document.body.style.overflow = 'hidden'; const rf = $sheetCard.querySelector('form [data-rep]'); if (rf) repeatRefresh(rf.closest('form')); const f = $sheetCard.querySelector('input[type=text]:not([value]), input[type=text][value=""]'); if (f && !('ontouchstart' in window)) f.focus(); }
   function closeSheet() { $sheet.hidden = true; $sheetCard.innerHTML = ''; delete $sheetCard.dataset.ev; document.body.style.overflow = ''; render(); }
 
   // ------------------------------------------------------------------ events: clicks
@@ -1200,6 +1295,8 @@
     const t = ev.target.closest('button, a, [data-close]'); if (!t) return;
     const d = t.dataset;
     if (d.close !== undefined && t.closest('#sheet')) { closeSheet(); return; }
+    if (d.wd) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); repeatRefresh(t.closest('form')); return; }
+    if (d.repends) { const f = t.closest('form'); f.querySelectorAll('[data-repends]').forEach((b) => b.setAttribute('aria-pressed', b === t)); f.rep_ends.value = d.repends; repeatRefresh(f); return; }
     if (d.swedit !== undefined || d.swdel !== undefined) return swAction(t.closest('.sw'), d.swedit !== undefined ? 'edit' : 'del');
     if (d.confirm !== undefined) { const fn = (S.confirmFns || [])[+d.confirm]; t.disabled = true; try { if (fn) await fn(); } catch (e) { toast(e.message); t.disabled = false; } return; }
     // pickers inside forms
@@ -1393,7 +1490,7 @@
         case 'nudgeEditForm': {
           const due = new Date(v('date') + 'T' + (v('time') || '09:00'));
           if (isNaN(due)) { if (sub) sub.disabled = false; return; }
-          const row = { to_person: v('to'), message: v('message'), repeat: v('repeat'), due_at: due.toISOString(), next_due: due.toISOString() };
+          const row = Object.assign({ to_person: v('to'), message: v('message'), due_at: due.toISOString(), next_due: due.toISOString(), sent_count: 0 }, repCols(readRepeat(f)));
           if (due > new Date()) Object.assign(row, { last_sent_at: null, done_at: null, done_by: null });
           await upd('nudges', { id: f.dataset.id }, row); closeSheet(); toast('Saved'); return;
         }
@@ -1402,7 +1499,7 @@
           const due = nudgeWhen(f);
           if (isNaN(due)) { const x = f.querySelector('#nudgeErr'); x.textContent = 'Pick a date and time'; x.hidden = false; if (sub) sub.disabled = false; return; }
           const now = v('when') === 'now';
-          const { data, error } = await sb.from('fam_nudges').insert({ to_person: v('to'), from_person: S.me, message: v('message'), due_at: due.toISOString(), next_due: due.toISOString(), repeat: v('repeat') }).select().single();
+          const { data, error } = await sb.from('fam_nudges').insert(Object.assign({ to_person: v('to'), from_person: S.me, message: v('message'), due_at: due.toISOString(), next_due: due.toISOString() }, repCols(readRepeat(f)))).select().single();
           if (error) { const x = f.querySelector('#nudgeErr'); x.textContent = error.message; x.hidden = false; if (sub) sub.disabled = false; return; }
           let sentN = null;
           if (now) { try { sentN = (await nudgeFn({ kind: 'send_now', id: data.id })).sent; } catch (e) { /* the minute job will pick it up */ } }

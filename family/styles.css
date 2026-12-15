@@ -466,3 +466,14 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .sw-edit { background: var(--teal); visibility: hidden; } .sw-del { background: var(--red); visibility: hidden; margin-left: auto; }
 .sw.sw-r .sw-edit, .sw.sw-l .sw-del { visibility: visible; }
 .confirm-btns { display: grid; gap: 10px; margin-top: 14px; }
+
+/* repeat editor */
+.rep-more { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 12px 4px; margin: -4px 0 14px; }
+.rep-every { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-weight: 600; }
+.rep-every input { width: 80px; min-height: 42px; text-align: center; padding: 8px; }
+.wd-picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; }
+.wd { border: 1.5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 0; font-weight: 700; font-size: 13px; }
+.wd[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.rep-ends { margin-bottom: 12px; }
+.rep-sum { margin: 0 0 10px; padding: 9px 12px; background: var(--bg); border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--soft); text-align: center; }
+.rep-sum:empty { display: none; }

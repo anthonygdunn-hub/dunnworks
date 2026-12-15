@@ -15,3 +15,7 @@ alter table public.fam_events add column if not exists todo_id uuid;
 create table if not exists public.fam_event_alerts (event_id text not null, alert_at timestamptz not null, sent_at timestamptz not null default now(), primary key (event_id, alert_at));
 alter table public.fam_event_alerts enable row level security; -- service role only
 alter publication supabase_realtime add table public.fam_todos;
+-- repeat rules (15 Dec 2026): every n, weekdays, ends on a date or after n times
+alter table public.fam_events add column if not exists rec_interval int, add column if not exists rec_days text[], add column if not exists rec_count int;
+alter table public.fam_todos add column if not exists rep_interval int not null default 1, add column if not exists rep_days text[], add column if not exists rep_until date, add column if not exists rep_count int, add column if not exists rep_done int not null default 0, add column if not exists rep_start date;
+alter table public.fam_nudges add column if not exists rep_interval int not null default 1, add column if not exists rep_days text[], add column if not exists rep_until date, add column if not exists rep_count int, add column if not exists sent_count int not null default 0;

@@ -18,7 +18,38 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
-type Nudge = { id: string; to_person: string; from_person: string | null; message: string; repeat: string; next_due: string; last_sent_at: string | null; done_at: string | null; todo_id?: string | null };
+type Nudge = { id: string; to_person: string; from_person: string | null; message: string; repeat: string; next_due: string; last_sent_at: string | null; done_at: string | null; todo_id?: string | null;
+  due_at: string; rep_interval?: number | null; rep_days?: string[] | null; rep_until?: string | null; rep_count?: number | null; sent_count?: number | null };
+// ---- repeat rules: every n days/weeks/months/years, optional weekdays (weekly), ending on a date or after n times
+const WD = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+function* occurrences(start: Date, freq: string, n: number, days: string[] | null) {
+  if (freq === "fortnightly") { freq = "weekly"; n = Math.max(n, 2); }
+  if (freq === "weekly" && days && days.length) {
+    const idx = days.map((d) => WD.indexOf(d)).filter((i) => i >= 0).sort();
+    const mon = new Date(start); mon.setUTCDate(mon.getUTCDate() - ((mon.getUTCDay() + 6) % 7));
+    for (let w = 0; w < 5000; w += n) for (const i of idx) { const d = new Date(mon); d.setUTCDate(mon.getUTCDate() + w * 7 + i); if (d >= start) yield d; }
+    return;
+  }
+  for (let k = 0; k < 5000; k++) {
+    const d = new Date(start);
+    if (freq === "daily") d.setUTCDate(d.getUTCDate() + k * n);
+    else if (freq === "weekly") d.setUTCDate(d.getUTCDate() + 7 * k * n);
+    else if (freq === "yearly") d.setUTCFullYear(d.getUTCFullYear() + k * n);
+    else d.setUTCMonth(d.getUTCMonth() + k * n);
+    yield d;
+  }
+}
+// the next time after `after` (and after now), or null when the repeat has finished
+function nextAfter(n: Nudge, after: number) {
+  const end = n.rep_until ? Date.parse(n.rep_until + "T23:59:59Z") : Infinity, lim = Math.max(after, Date.now());
+  let i = 0;
+  for (const d of occurrences(new Date(n.due_at), n.repeat, Math.max(1, Number(n.rep_interval) || 1), n.rep_days ?? null)) {
+    i++;
+    if (d.getTime() > end || (n.rep_count && i > n.rep_count)) return null;
+    if (d.getTime() > lim) return d.toISOString();
+  }
+  return null;
+}
 type Ev = { id: string; title: string; all_day: boolean; starts_at: string | null; start_date: string | null; remind_mins: number | null; remind_who: string[] | null };
 const TZ = "Europe/London";
 // the UTC instant of a London wall-clock time on a date, BST-safe
@@ -78,25 +109,16 @@ async function pushTo(person: string, msg: { title: string; body: string; tag?: 
   }));
   return n;
 }
-function roll(iso: string, repeat: string) {
-  const d = new Date(iso), now = Date.now();
-  // step on in whole days / months on the London calendar so the clock time stays put across BST changes
-  for (let i = 0; i < 1000 && d.getTime() <= now; i++) {
-    if (repeat === "daily") d.setUTCDate(d.getUTCDate() + 1);
-    else if (repeat === "weekly") d.setUTCDate(d.getUTCDate() + 7);
-    else if (repeat === "fortnightly") d.setUTCDate(d.getUTCDate() + 14);
-    else if (repeat === "yearly") d.setUTCFullYear(d.getUTCFullYear() + 1);
-    else d.setUTCMonth(d.getUTCMonth() + 1);
-  }
-  return d.toISOString();
-}
 async function deliver(n: Nudge, nm: Map<string, string>) {
   const from = n.from_person && n.from_person !== n.to_person ? nm.get(n.from_person) ?? n.from_person : null;
   const sent = await pushTo(n.to_person, n.todo_id
     ? { title: from ? `☑️ To-do from ${from}` : "☑️ To-do", body: n.message, tag: "nudge-" + n.id, url: "./#todos" }
     : { title: from ? `🔔 From ${from}` : "🔔 Reminder", body: n.message, tag: "nudge-" + n.id });
-  const upd: Record<string, unknown> = { last_sent_at: new Date().toISOString() };
-  if (n.repeat !== "none") { upd.next_due = roll(n.next_due, n.repeat); upd.done_at = null; upd.done_by = null; }
+  const upd: Record<string, unknown> = { last_sent_at: new Date().toISOString(), sent_count: (Number(n.sent_count) || 0) + 1 };
+  if (n.repeat !== "none") {
+    const nx = nextAfter(n, Date.parse(n.next_due));
+    if (nx) { upd.next_due = nx; upd.done_at = null; upd.done_by = null; } else upd.repeat = "none"; // that was the last one
+  }
   await db.from("fam_nudges").update(upd).eq("id", n.id);
   return sent;
 }

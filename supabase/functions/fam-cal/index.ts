@@ -31,6 +31,7 @@ type Ev = {
   location?: string; notes?: string; people?: string[]; driver?: string | null; pickup?: string | null; needs_lift?: boolean;
   recurrence?: string | null; until_date?: string | null;
   remind_mins?: number | null; remind_who?: string[] | null; todo_id?: string | null;
+  rec_interval?: number | null; rec_days?: string[] | null; rec_count?: number | null;
 };
 
 // ---------------------------------------------------------------- google
@@ -74,7 +75,29 @@ async function g(method: string, path: string, body?: unknown, query?: Record<st
 }
 
 // ---------------------------------------------------------------- mapping
-const RRULE: Record<string, string> = { weekly: "FREQ=WEEKLY", fortnightly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+const RRULE: Record<string, string> = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", fortnightly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+const DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+// repeat rule -> Google RRULE: every n days/weeks/months/years, chosen weekdays, ending on a date or after n times
+function rrule(ev: Ev) {
+  if (!ev.recurrence || !RRULE[ev.recurrence]) return null;
+  const freq = ev.recurrence === "fortnightly" ? "WEEKLY" : RRULE[ev.recurrence].replace("FREQ=", "");
+  const n = Math.max(1, Math.min(99, Number(ev.rec_interval) || (ev.recurrence === "fortnightly" ? 2 : 1)));
+  let r = "RRULE:FREQ=" + freq + (n > 1 ? ";INTERVAL=" + n : "");
+  const days = (ev.rec_days ?? []).filter((d) => DAYS.includes(d));
+  if (freq === "WEEKLY" && days.length) r += ";BYDAY=" + days.join(",");
+  if (ev.rec_count) r += ";COUNT=" + Math.max(1, Math.min(999, Number(ev.rec_count)));
+  else if (ev.until_date) r += ";UNTIL=" + ev.until_date.replace(/-/g, "") + "T235959Z";
+  return r;
+}
+function parseRrule(lines: string[] | undefined) {
+  const line = (lines ?? []).find((l) => l.startsWith("RRULE:"));
+  if (!line) return null;
+  const p = Object.fromEntries(line.slice(6).split(";").map((kv) => kv.split("=")));
+  const freq = ({ DAILY: "daily", WEEKLY: "weekly", MONTHLY: "monthly", YEARLY: "yearly" } as Record<string, string>)[p.FREQ];
+  if (!freq) return null;
+  const u = p.UNTIL ? `${p.UNTIL.slice(0, 4)}-${p.UNTIL.slice(4, 6)}-${p.UNTIL.slice(6, 8)}` : null;
+  return { recurrence: freq, rec_interval: Number(p.INTERVAL) || 1, rec_days: p.BYDAY ? p.BYDAY.split(",").map((d: string) => d.slice(-2)) : null, rec_count: p.COUNT ? Number(p.COUNT) : null, until_date: u };
+}
 const FOOT = "— Dunn Hub:";
 const stripFoot = (s?: string | null) => String(s ?? "").split("\n").filter((l) => !l.startsWith(FOOT)).join("\n").trim();
 
@@ -109,9 +132,8 @@ function toGoogle(ev: Ev, ppl: { id: string; name: string; gcal_colour: string |
   } else {
     body.start = { dateTime: ev.starts_at, timeZone: TZ }; body.end = { dateTime: ev.ends_at ?? ev.starts_at, timeZone: TZ };
   }
-  if (withRecurrence && ev.recurrence && RRULE[ev.recurrence]) {
-    body.recurrence = ["RRULE:" + RRULE[ev.recurrence] + (ev.until_date ? ";UNTIL=" + ev.until_date.replace(/-/g, "") + "T235959Z" : "")];
-  }
+  const rr = withRecurrence ? rrule(ev) : null;
+  if (rr) body.recurrence = [rr];
   return body;
 }
 // deno-lint-ignore no-explicit-any
@@ -162,6 +184,21 @@ async function pull(ppl: Awaited<ReturnType<typeof people>>) {
     for (const e of (j.items ?? []) as any[]) if (e.status !== "cancelled") rows.push(fromGoogle(e, ppl));
     pageToken = j.nextPageToken ?? "";
   } while (pageToken);
+  // the repeating series themselves, so each instance knows its repeat rule (for showing and editing it)
+  const rules = new Map<string, ReturnType<typeof parseRrule>>();
+  pageToken = "";
+  do {
+    const q: Record<string, string> = { singleEvents: "false", timeMin: min, maxResults: "2500" };
+    if (pageToken) q.pageToken = pageToken;
+    const j = await g("GET", "/events", undefined, q);
+    // deno-lint-ignore no-explicit-any
+    for (const e of (j.items ?? []) as any[]) if (e.recurrence) rules.set(e.id, parseRrule(e.recurrence));
+    pageToken = j.nextPageToken ?? "";
+  } while (pageToken);
+  for (const r of rows) {
+    const rule = r.series_id ? rules.get(r.series_id as string) : null;
+    Object.assign(r, rule ?? { rec_interval: null, rec_days: null, rec_count: null });
+  }
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db.from("fam_events").upsert(rows.slice(i, i + 500));
     if (error) throw new Error(error.message);
@@ -199,6 +236,7 @@ function clean(ev: Ev, by: string): Row {
     location: ev.location || null, notes: ev.notes || null,
     people: ev.people?.length ? ev.people : ["family"], driver: ev.driver || null, pickup: ev.pickup || null, needs_lift: !!ev.needs_lift,
     recurrence: ev.recurrence && RRULE[ev.recurrence] ? ev.recurrence : null, until_date: ev.until_date || null,
+    rec_interval: ev.recurrence ? Number(ev.rec_interval) || null : null, rec_days: ev.recurrence && ev.rec_days?.length ? ev.rec_days : null, rec_count: ev.recurrence ? Number(ev.rec_count) || null : null,
     remind_mins: ev.remind_mins ?? null, remind_who: ev.remind_who?.length ? ev.remind_who : null, todo_id: ev.todo_id || null,
     source: "app", sync_status: "local", sync_error: null, created_by: by, updated_at: new Date().toISOString(),
   };
@@ -220,7 +258,7 @@ async function save(ev: Ev, scope: string, by: string) {
   } else if (scope === "all" && existing.series_id) {
     const sid = existing.series_id as string;
     const series = await g("GET", `/events/${encodeURIComponent(sid)}`);
-    const body = toGoogle(ev, ppl, false);
+    const body = toGoogle(ev, ppl, !!ev.recurrence);
     if (ev.all_day && existing.all_day && series.start?.date) {
       const shift = Date.parse(ev.start_date!) - Date.parse(existing.start_date as string);
       const len = Date.parse(ev.end_date ?? ev.start_date!) - Date.parse(ev.start_date!);
@@ -236,7 +274,8 @@ async function save(ev: Ev, scope: string, by: string) {
     } else { delete body.start; delete body.end; }
     await g("PATCH", `/events/${encodeURIComponent(sid)}`, body);
   } else {
-    await g("PATCH", `/events/${encodeURIComponent(existing.id.slice(2))}`, toGoogle(ev, ppl, false));
+    // a one-off Google event can be turned into a repeating one
+    await g("PATCH", `/events/${encodeURIComponent(existing.id.slice(2))}`, toGoogle(ev, ppl, !existing.series_id && !!ev.recurrence));
   }
   await pull(ppl);
   await setStatus(true, null);
