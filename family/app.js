@@ -756,7 +756,7 @@
       const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 5000))]);
       if (!reg) { S.alerts = { state: isIOS && !standalone ? 'homescreen' : 'off' }; return; }
       const sub = await reg.pushManager.getSubscription();
-      if (!sub) { S.alerts = { state: 'off' }; return; }
+      if (!sub || Notification.permission !== 'granted') { S.alerts = { state: 'off', blocked: Notification.permission === 'denied' }; return; }
       const r = await nudgeFn({ kind: 'status', endpoint: sub.endpoint });
       S.alerts = r.person ? { state: 'on', person: r.person, sub } : { state: 'off', sub };
     } catch (e) { S.alerts = { state: 'off', err: e.message }; } finally { if (S.tab === 'home' && S.sub === 'nudges') render(); }
@@ -767,8 +767,11 @@
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') { toast('Alerts are blocked. Allow notifications for Dunn Hub in your phone settings.'); return; }
       const reg = await navigator.serviceWorker.ready;
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) { const k = await nudgeFn({ kind: 'key' }); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.key) }); }
+      // always start a fresh sign-up: iPhone quietly kills the old one if notifications were switched off in Settings
+      const old = await reg.pushManager.getSubscription();
+      if (old) { try { await nudgeFn({ kind: 'unsubscribe', endpoint: old.endpoint }); } catch (e) { /* gone */ } try { await old.unsubscribe(); } catch (e) { /* gone */ } }
+      const k = await nudgeFn({ kind: 'key' });
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.key) });
       await nudgeFn({ kind: 'subscribe', person: S.me, sub: sub.toJSON() });
       S.alerts = { state: 'on', person: S.me, sub }; render(); toast('Alerts on for ' + meName() + ' on this phone');
     } catch (e) { toast('Could not turn on alerts: ' + e.message); }
@@ -1067,7 +1070,7 @@
         catch (e) { toast(e.message); }
         return;
       }
-      case 'alertsOff': try { const s = S.alerts.sub; await nudgeFn({ kind: 'unsubscribe', endpoint: s.endpoint }); } catch (e) { /* gone */ } S.alerts = { state: 'off' }; render(); toast('Reminder alerts off on this phone'); return;
+      case 'alertsOff': try { const s = S.alerts.sub; await nudgeFn({ kind: 'unsubscribe', endpoint: s.endpoint }); await s.unsubscribe(); } catch (e) { /* gone */ } S.alerts = { state: 'off' }; render(); toast('Reminder alerts off on this phone'); return;
       case 'editTypes': return editTypesSheet();
       case 'clearShiftSel': S.shiftSel = []; render(); return;
       case 'delSType': if (!confirmInline(t, 'Sure?')) return; await del('shift_types', { id: d.id }); if (S.shiftType === d.id) { S.shiftType = null; S.shiftSel = []; } closeSheet(); return;
