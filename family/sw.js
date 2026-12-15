@@ -2,7 +2,7 @@
  * The app's own files are fetched fresh whenever there's signal (so updates show straight away)
  * and only fall back to the saved copy when offline. Family data always comes live from Supabase
  * and is never cached here. Bump VERSION on every release. */
-const VERSION = 'fam-v30';
+const VERSION = 'fam-v31';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'money.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/apple-touch-icon-v2.png'];
 self.addEventListener('install', (e) => {
@@ -34,7 +34,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'Dunn Hub', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(m.title || 'Dunn Hub', {
-    body: m.body || '', tag: m.tag, icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png', data: { url: m.url || './#money' }
+    body: m.body || '', tag: m.tag, icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png', data: { url: m.url || './#money' },
+    // always make a sound and buzz, even when it replaces an earlier alert with the same tag
+    silent: false, renotify: !!m.tag, vibrate: [250, 120, 250, 120, 400], requireInteraction: /^nudge-/.test(m.tag || '')
   }));
 });
 self.addEventListener('notificationclick', (e) => {
