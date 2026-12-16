@@ -135,7 +135,10 @@
     if (r.freq === 'none') return 'Does not repeat';
     const u = FREQ_UNIT[r.freq];
     let t = r.n > 1 ? `Every ${r.n} ${u[1]}` : { daily: 'Every day', weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' }[r.freq];
-    if (r.freq === 'weekly' && r.days.length) t += ' on ' + r.days.map((d) => WD_L[WD.indexOf(d)]).join(', ');
+    if (r.freq === 'weekly' && r.days.length) {
+      const k = WD.filter((d) => r.days.includes(d)).join(',');
+      t += k === 'MO,TU,WE,TH,FR' ? ' on weekdays' : k === 'SA,SU' ? ' at weekends' : ' on ' + WD.filter((d) => r.days.includes(d)).map((d) => WD_L[WD.indexOf(d)]).join(', ');
+    }
     if (r.count) t += `, ${r.count} time${r.count === 1 ? '' : 's'}`; else if (r.until) t += ' until ' + fmtD(parse(r.until)) + ' ' + parse(r.until).getFullYear();
     return t;
   }
@@ -168,13 +171,13 @@
 
   function repeatBox(r, startDay) {
     const def = startDay ? WD[(parse(startDay).getDay() + 6) % 7] : null;
-    const days = r.days.length ? r.days : def ? [def] : [];
+    const days = r.days.length ? r.days : r.freq === 'daily' ? WD.slice() : def ? [def] : [];
     const ends = r.count ? 'count' : r.until ? 'until' : 'never';
-    return `<div class="rep" data-rep>
+    return `<div class="rep" data-rep data-was="${r.freq}" data-start="${def || 'MO'}">
       <label class="f"><span>Repeats</span><select name="rep_freq">${[['none', 'Does not repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="rep-more" ${r.freq === 'none' ? 'hidden' : ''}>
         <div class="rep-every"><span>Every</span><input type="number" name="rep_n" min="1" max="99" inputmode="numeric" value="${r.n}"><span class="rep-unit">${r.freq !== 'none' ? FREQ_UNIT[r.freq][r.n > 1 ? 1 : 0] : ''}</span></div>
-        <div class="rep-days" ${r.freq === 'weekly' ? '' : 'hidden'}><div class="f-l">On</div><div class="wd-picks">${WD.map((d, i) => `<button type="button" class="wd" data-wd="${d}" aria-pressed="${days.includes(d)}">${WD_L[i].slice(0, 2)}</button>`).join('')}</div></div>
+        <div class="rep-days" ${r.freq === 'weekly' || r.freq === 'daily' ? '' : 'hidden'}><div class="f-l">On</div><div class="wd-picks">${WD.map((d, i) => `<button type="button" class="wd" data-wd="${d}" aria-pressed="${days.includes(d)}">${WD_L[i].slice(0, 2)}</button>`).join('')}</div></div>
         <div class="f-l">Ends</div><div class="seg rep-ends">${[['never', 'Never'], ['until', 'On a date'], ['count', 'After']].map(([k, l]) => `<button type="button" data-repends="${k}" aria-pressed="${ends === k}">${l}</button>`).join('')}</div>
         <input type="hidden" name="rep_ends" value="${ends}">
         <label class="f rep-until" ${ends === 'until' ? '' : 'hidden'}><span>Last date</span><input type="date" name="rep_until" value="${esc(r.until || '')}"></label>
@@ -186,14 +189,24 @@
     const box = f.querySelector('[data-rep]'); if (!box) return null;
     const freq = f.rep_freq.value; if (freq === 'none') return normRule('none');
     const ends = f.rep_ends.value;
-    const days = freq === 'weekly' ? [...box.querySelectorAll('.wd[aria-pressed="true"]')].map((b) => b.dataset.wd) : [];
-    return normRule(freq, f.rep_n.value, days, ends === 'until' ? f.rep_until.value || null : null, ends === 'count' ? f.rep_count.value : null);
+    let days = freq === 'weekly' || freq === 'daily' ? [...box.querySelectorAll('.wd[aria-pressed="true"]')].map((b) => b.dataset.wd) : [];
+    let fq = freq, n = f.rep_n.value;
+    if (freq === 'daily') { if (Number(n || 1) === 1 && days.length && days.length < 7) { fq = 'weekly'; n = 1; } else days = []; } // e.g. weekdays only
+    return normRule(fq, n, days, ends === 'until' ? f.rep_until.value || null : null, ends === 'count' ? f.rep_count.value : null);
   }
   function repeatRefresh(f) {
     const box = f.querySelector('[data-rep]'); if (!box) return;
-    const freq = f.rep_freq.value, r = readRepeat(f);
+    // switching to Daily ticks every day; switching to Weekly keeps the picked days (or the start day)
+    const fr = f.rep_freq.value;
+    if (box.dataset.was && box.dataset.was !== fr) {
+      const wds = [...box.querySelectorAll('.wd')], on = wds.filter((b) => b.getAttribute('aria-pressed') === 'true');
+      if (fr === 'daily') wds.forEach((b) => b.setAttribute('aria-pressed', 'true'));
+      else if (fr === 'weekly' && (on.length === 7 || !on.length)) { const st = box.dataset.start; wds.forEach((b) => b.setAttribute('aria-pressed', b.dataset.wd === st)); }
+    }
+    box.dataset.was = fr;
+    const freq = fr, r = readRepeat(f);
     box.querySelector('.rep-more').hidden = freq === 'none';
-    box.querySelector('.rep-days').hidden = freq !== 'weekly';
+    box.querySelector('.rep-days').hidden = !(freq === 'weekly' || (freq === 'daily' && Number(f.rep_n.value || 1) === 1));
     if (freq !== 'none') box.querySelector('.rep-unit').textContent = FREQ_UNIT[freq][r.n > 1 ? 1 : 0];
     const ends = f.rep_ends.value;
     box.querySelector('.rep-until').hidden = ends !== 'until'; box.querySelector('.rep-count').hidden = ends !== 'count';
