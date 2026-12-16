@@ -264,8 +264,8 @@
     // a clash is one person down for two different runs (drop-off at the start, pick-up at the end) within 20 minutes
     const bad = new Set(), legs = [];
     occs.filter((o) => !o.allDay && !o.cont && o.e.needs_lift).forEach((o) => {
-      if (o.e.driver) legs.push({ o, who: o.e.driver, at: o.start });
-      if (o.e.pickup) legs.push({ o, who: o.e.pickup, at: o.end });
+      if (o.e.driver && o.e.driver !== 'none') legs.push({ o, who: o.e.driver, at: o.start });
+      if (o.e.pickup && o.e.pickup !== 'none') legs.push({ o, who: o.e.pickup, at: o.end });
     });
     for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
       const x = legs[i], y = legs[j];
@@ -393,9 +393,10 @@
     else time = fmtT(o.start) + `<small>${fmtT(o.end)}</small>`;
     let lift = '';
     if (e.needs_lift) {
-      if (e.driver && e.pickup && e.driver === e.pickup) lift = `<span class="chip lift">🚗 ${esc(personName(e.driver))} both ways</span>`;
-      else lift = (e.driver ? `<span class="chip lift">⬆️ Drop ${esc(personName(e.driver))}</span>` : `<span class="chip nolift">⬆️ Drop-off?</span>`) +
-        (e.pickup ? `<span class="chip lift">⬇️ Pick up ${esc(personName(e.pickup))}</span>` : `<span class="chip nolift">⬇️ Pick-up?</span>`);
+      if (e.driver === 'none' && e.pickup === 'none') lift = '';
+      else if (e.driver && e.pickup && e.driver === e.pickup) lift = `<span class="chip lift">🚗 ${esc(personName(e.driver))} both ways</span>`;
+      else lift = (e.driver === 'none' ? '' : e.driver ? `<span class="chip lift">⬆️ Drop ${esc(personName(e.driver))}</span>` : `<span class="chip nolift">⬆️ Drop-off?</span>`) +
+        (e.pickup === 'none' ? '' : e.pickup ? `<span class="chip lift">⬇️ Pick up ${esc(personName(e.pickup))}</span>` : `<span class="chip nolift">⬇️ Pick-up?</span>`);
     }
     const clash = cl && cl.has(o) ? '<span class="chip clash">⚠️ clash</span>' : '';
     return sw('ev', e.id, `<button class="ev${e.sync_status !== 'synced' ? ' local' : ''}" data-ev="${esc(e.id)}" data-day="${o.day}">
@@ -499,7 +500,7 @@
     } else { const d = dayS ? parse(dayS) : new Date(); start = new Date(d); start.setHours(Math.min(new Date().getHours() + 1, 20), 0, 0, 0); end = new Date(start.getTime() + 3600e3); }
     const series = !!(e.series_id || e.recurrence);
     const pPick = S.d.people.filter((p) => p.active).map((p) => `<button type="button" class="pick" data-multi="people" data-v="${p.id}" aria-pressed="${(e.people || []).includes(p.id)}"><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.name)}</button>`).join('');
-    const legPick = (field) => [{ id: '', name: 'Not sorted' }].concat(drivers()).map((p) => `<button type="button" class="pick" data-single="${field}" data-v="${p.id}" aria-pressed="${(e[field] || '') === p.id}">${esc(p.name)}</button>`).join('');
+    const legPick = (field) => [{ id: '', name: 'Not sorted' }, { id: 'none', name: 'Not needed' }].concat(drivers()).map((p) => `<button type="button" class="pick" data-single="${field}" data-v="${p.id}" aria-pressed="${(e[field] || '') === p.id}">${esc(p.name)}</button>`).join('');
     openSheet(`<form id="evForm" data-id="${esc(e.id || '')}" data-series="${series ? 1 : ''}">
       <div class="sheet-head"><h2>${isNew ? 'Add to calendar' : 'Edit'}</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>
       <label class="f"><span>What</span><input type="text" name="title" required maxlength="200" value="${esc(e.title || '')}" placeholder="e.g. Shyla dance show"></label>
@@ -565,7 +566,7 @@
     box.scrollIntoView({ behavior: 'smooth', block: 'end' }); void html;
   }
   function liftSheet(e) {
-    const leg = (field) => [{ id: '', name: 'Not sorted' }].concat(drivers()).map((p) => `<button type="button" class="pick" data-single="${field}" data-v="${p.id}" aria-pressed="${(e[field] || '') === p.id}">${p.id ? dot(p.id, true) : ''}${esc(p.name)}</button>`).join('');
+    const leg = (field) => [{ id: '', name: 'Not sorted' }, { id: 'none', name: 'Not needed' }].concat(drivers()).map((p) => `<button type="button" class="pick" data-single="${field}" data-v="${p.id}" aria-pressed="${(e[field] || '') === p.id}">${p.id && p.id !== 'none' ? dot(p.id, true) : ''}${esc(p.name)}</button>`).join('');
     openSheet(`<form id="liftForm" data-ev="${esc(e.id)}"><div class="sheet-head"><h2>Lifts</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>
       <p class="muted">${esc(e.title)}</p>
       <div class="f-l">⬆️ Who's dropping off</div><div class="picks" style="margin-bottom:16px">${leg('driver')}</div><input type="hidden" name="driver" value="${esc(e.driver || '')}">
@@ -1541,7 +1542,7 @@
           try {
             await cal({ action: 'save', scope: 'one', ev: Object.assign({}, e, { driver, pickup, needs_lift: true }) });
             await load(['events']); closeSheet();
-            toast(driver && pickup ? (driver === pickup ? personName(driver) + ' both ways' : personName(driver) + ' drops, ' + personName(pickup) + ' collects') : 'Lifts saved');
+            toast(driver && pickup && driver !== 'none' && pickup !== 'none' ? (driver === pickup ? personName(driver) + ' both ways' : personName(driver) + ' drops, ' + personName(pickup) + ' collects') : 'Lifts saved');
           } catch (er) { const x = f.querySelector('#liftErr'); x.textContent = er.message; x.hidden = false; if (sub) sub.disabled = false; }
           return;
         }

@@ -115,7 +115,9 @@ function toGoogle(ev: Ev, ppl: { id: string; name: string; gcal_colour: string |
   const who = (ev.people?.length ? ev.people : ["family"]);
   const names = who.map((id) => ppl.find((p) => p.id === id)?.name ?? id);
   const nm = (id?: string | null) => id ? (ppl.find((p) => p.id === id)?.name ?? id) : "not sorted yet";
-  const lifts = !ev.needs_lift ? "" : ev.driver && ev.driver === ev.pickup ? ` · Lift: ${nm(ev.driver)} both ways` : ` · Drop-off: ${nm(ev.driver)} · Pick-up: ${nm(ev.pickup)}`;
+  // "none" = that leg isn't needed (just a drop-off, or just a pick-up)
+  const leg = (label: string, id?: string | null) => id === "none" ? "" : ` · ${label}: ${nm(id)}`;
+  const lifts = !ev.needs_lift ? "" : ev.driver && ev.driver !== "none" && ev.driver === ev.pickup ? ` · Lift: ${nm(ev.driver)} both ways` : leg("Drop-off", ev.driver) + leg("Pick-up", ev.pickup);
   const foot = `${FOOT} ${names.join(", ")}${lifts}`;
   const notes = stripFoot(ev.notes);
   const body: Record<string, unknown> = {
