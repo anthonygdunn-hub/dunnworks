@@ -1279,13 +1279,13 @@
     const gText = !g ? '<p class="muted">Checking…</p>' : g.connected ? `<div class="alert good"><span class="ic">✅</span><span><b>Linked to ${esc(g.calendar_id)}</b>${g.last && g.last.at ? 'Last synced ' + fmtT(new Date(g.last.at)) + ' ' + dayLabel(new Date(g.last.at)).toLowerCase() : ''}</span></div>`
       : `<div class="alert warn"><span class="ic">🔗</span><span><b>Not linked yet</b>${!g.configured ? 'The Google key still needs adding.' : 'Share ' + esc(g.calendar_id) + ' with ' + esc(g.sa_email || '') + ' in Google Calendar settings, with "Make changes to events".'}</span></div>`;
     return `<h1 style="margin-bottom:14px">Settings</h1>
-      <div class="card"><h2>This phone</h2><div class="row"><div class="grow"><div class="title">${esc(meName())}</div><div class="faint small">${esc(S.user.email)}</div></div><button class="btn sm ghost" data-act="who">Change</button></div>
+      <div class="card"><h2>This phone</h2><div class="row"><div class="grow"><div class="title">${esc(meName())}</div><div class="faint small">${esc(S.user.email)}</div></div>${S.member && S.member.person ? '' : '<button class="btn sm ghost" data-act="who">Change</button>'}</div>
         <div class="row"><div class="grow"><div class="title">Theme</div></div><select id="themeSel" style="width:auto">${[['', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}" ${(lsGet('fam-theme') || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="card"><h2>Google Calendar</h2>${gText}<button class="btn block ghost" data-act="sync">Sync now</button></div>
       <div class="card"><h2>Pocket money</h2><div class="row"><div class="grow"><div class="title">Each week, if every job is done</div></div><span>£</span><input id="pmAmt" type="number" min="0" step="0.5" value="${Number(setting('pocket_money', 5))}" style="width:90px"></div></div>
       <div class="card"><div class="card-h"><h2>People</h2></div>${S.d.people.map((p) => `<button class="row btnrow" data-person="${p.id}">${dot(p.id)}<div class="grow"><div class="title">${esc(p.name)}</div><div class="faint small">${p.kind === 'child' ? 'Child' : p.kind === 'group' ? 'Whole family' : p.kind === 'pet' ? 'Pet' : 'Adult'}${p.drives ? ' · does lifts' : ''}</div></div></button>`).join('')}<button class="btn block ghost" style="margin-top:8px" data-person="">Add a person</button></div>
-      <div class="card"><h2>Who can log in</h2>${S.d.members.map((m) => `<div class="row"><div class="grow"><div class="title">${esc(m.name)}</div><div class="faint small">${esc(m.email)}${m.role === 'admin' ? ' · can manage logins' : ''}</div></div>${admin && m.email !== S.user.email ? `<button class="icon-btn" data-delmember="${esc(m.email)}" aria-label="Remove">${ICON.trash}</button>` : ''}</div>`).join('')}
-        ${admin ? `<form id="memberAdd" style="margin-top:12px"><label class="f"><span>Add a login (e.g. Nana)</span><input type="text" name="name" placeholder="Name" required></label><label class="f"><input type="email" name="email" placeholder="Their email" required></label><button class="btn block" type="submit">Add login</button></form><p class="muted small">They then open dunnworks.io/family, tap "Create the login" and use that email.</p>` : ''}</div>
+      <div class="card"><h2>Who can log in</h2>${S.d.members.map((m) => `<div class="row"><div class="grow"><div class="title">${esc(m.name)}</div><div class="faint small">${esc(m.email)}${m.person ? ' · always ' + esc(personName(m.person)) : ' · shared, pick a name per phone'}${m.role === 'admin' ? ' · can manage logins' : ''}</div></div>${admin && m.email !== S.user.email ? `<button class="icon-btn" data-delmember="${esc(m.email)}" aria-label="Remove">${ICON.trash}</button>` : ''}</div>`).join('')}
+        ${admin ? `<form id="memberAdd" style="margin-top:12px"><label class="f"><span>Add a login (e.g. Nana)</span><input type="text" name="name" placeholder="Name" required></label><label class="f"><input type="email" name="email" placeholder="Their email" required></label><label class="f"><span>Who is it?</span><select name="person"><option value="">Shared (pick a name on each phone)</option>${S.d.people.filter((p) => p.kind === 'adult' && p.active).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><button class="btn block" type="submit">Add login</button></form><p class="muted small">They then open dunnworks.io/family, tap "Create the login" and use that email.</p>` : ''}</div>
       ${window.MONEY ? window.MONEY.settingsCard() : ''}
       <button class="btn block ghost" data-act="signout">Sign out</button>`;
   }
@@ -1588,7 +1588,7 @@
           else { const id = v('name').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'person'; await ins('people', Object.assign({ id: S.d.people.some((p) => p.id === id) ? id + '-' + Date.now().toString(36).slice(-3) : id, sort: 100 + S.d.people.length }, row)); }
           closeSheet(); return;
         }
-        case 'memberAdd': await ins('members', { email: v('email').toLowerCase(), name: v('name'), role: 'adult' }); toast('Added. They can now create their login'); return;
+        case 'memberAdd': await ins('members', { email: v('email').toLowerCase(), name: v('name'), role: 'adult', person: v('person') || null }); toast('Added. They can now create their login'); return;
       }
     } catch (e) { if (sub) sub.disabled = false; console.warn(e); }
   });
@@ -1633,6 +1633,8 @@
     S.loaded = false; render();
     const { data: m } = await sb.from('fam_members').select('*').eq('email', S.user.email.toLowerCase()).maybeSingle();
     S.member = m || (S.user.email === 'info@dunnworks.io' ? { email: S.user.email, name: 'Dunnworks', role: 'admin' } : null);
+    // a personal login (Zoe's, Nana's) is always that person; the shared login picks per device
+    if (S.member && S.member.person) { S.me = S.member.person; lsSet('fam-me', S.me); }
     if (S.member) { await load(); await loadShopHistory(); listen(); }
     S.loaded = true; render();
     if (S.member) { syncCal(true); }
