@@ -9,6 +9,10 @@
   const sb = window.supabase.createClient(FAM.url, FAM.key, {
     auth: { storageKey: 'fam-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: !/[?&]money=1\b/.test(location.search) } // Money links are for Money's own sign-in (money.js)
   });
+  // opened from a password-reset email: go straight to "choose a new password", never into the app
+  const URLBITS = location.hash + '&' + location.search;
+  const RECOVERY = /type=recovery/.test(URLBITS);
+  const LINK_EXPIRED = /error_code=otp_expired|error=access_denied/.test(URLBITS);
   const $app = document.getElementById('app');
   const $sheet = document.getElementById('sheet');
   const $sheetCard = $sheet.querySelector('.sheet-card');
@@ -17,7 +21,7 @@
   const TABLES = ['people', 'members', 'events', 'school', 'shopping', 'recipes', 'meals', 'chores', 'chore_done', 'pocket',
     'stars', 'rewards', 'reminders', 'birthdays', 'countdowns', 'bins', 'notices', 'contacts', 'settings', 'shift_types', 'nudges', 'todos', 'join_requests'];
   const S = {
-    session: null, user: null, member: null, loaded: false, authView: 'signin', authMsg: '', authErr: '',
+    session: null, user: null, member: null, loaded: false, authView: /type=recovery/.test(location.hash + '&' + location.search) ? 'reset' : /error_code=otp_expired|error=access_denied/.test(location.hash + '&' + location.search) ? 'forgot' : 'signin', authMsg: '', authErr: /error_code=otp_expired|error=access_denied/.test(location.hash + '&' + location.search) ? 'That link has expired or was already used. Send yourself a new one.' : '',
     d: Object.fromEntries(TABLES.map((t) => [t, []])),
     tab: /^#money/.test(location.hash) || /[?&]money=1\b/.test(location.search) ? 'money' : /^#(nudges|todos)/.test(location.hash) ? 'home' : lsGet('fam-tab') || 'today', sub: /^#(nudges|todos)/.test(location.hash) ? 'nudges' : null, todoSeg: /^#nudges/.test(location.hash) ? 'rem' : 'todo', todoFilter: 'all', foodSeg: 'shop', kid: 'stanley', kidsWeek: 0, mealWeek: 0,
     shiftWho: null, shiftMonth: new Date(), shiftType: null, shiftSel: [], shiftSaving: false,
@@ -277,6 +281,7 @@
 
   // ------------------------------------------------------------------ render shell
   function render() {
+    if (S.authView === 'reset') return renderAuth();
     if (!S.session) return renderAuth();
     if (!S.loaded) { $app.innerHTML = '<div class="boot"><img src="icons/icon-192-v2.png" alt="" width="72" height="72"><p>Loading Dunn Hub</p></div>'; return; }
     if (!S.member) return renderNotMember();
@@ -302,15 +307,15 @@
   // ------------------------------------------------------------------ auth screens
   function renderAuth() {
     const v = S.authView || 'signin', up = v === 'signup', reset = v === 'reset', fg = v === 'forgot';
-    const lead = { signup: 'Create your login. Anthony approves new logins before you can see anything.', reset: 'Choose a new password', forgot: 'Type your email and we\'ll send you a link to choose a new password.' }[v] || 'The family calendar, lists and home bits';
+    const lead = { signup: 'Create your login. Anthony approves new logins before you can see anything.', reset: 'Choose a new password for your Dunn Hub login. You\'ll use it from now on.', forgot: 'Type your email and we\'ll send you a link to choose a new password.' }[v] || 'The family calendar, lists and home bits';
     const email = `<label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" required value="${esc(lsGet('fam-last-email') || '')}"></label>`;
     const pw = `<label class="f"><span>${reset ? 'New password' : up ? 'Choose a password' : 'Password'}</span><input type="password" name="password" autocomplete="${up || reset ? 'new-password' : 'current-password'}" minlength="8" required>${up || reset ? '<small class="muted">At least 8 characters</small>' : ''}</label>`;
     $app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-192-v2.png" alt="">
-      <h1>${fg ? 'Forgot password' : 'Dunn Hub'}</h1><p class="lead">${lead}</p>
+      <h1>${fg ? 'Forgot password' : reset ? 'New password' : 'Dunn Hub'}</h1><p class="lead">${lead}</p>
       <form id="authForm" class="card">
         ${up ? `<label class="f"><span>Your name</span><input type="text" name="name" autocomplete="name" maxlength="80" required></label>
           <label class="f"><span>Mobile</span><input type="tel" name="mobile" autocomplete="tel" maxlength="30" placeholder="07…"></label>` : ''}
-        ${reset ? '' : email}${fg ? '' : pw}
+        ${reset ? '' : email}${fg ? '' : pw}${reset ? '<label class="f"><span>Type it again</span><input type="password" name="password2" autocomplete="new-password" minlength="8" required></label>' : ''}
         ${S.authErr ? `<p class="err">${esc(S.authErr)}</p>` : ''}${S.authMsg ? `<p class="ok">${esc(S.authMsg)}</p>` : ''}
         <button class="btn block" type="submit">${reset ? 'Save password' : up ? 'Create my login' : fg ? 'Send reset link' : 'Sign in'}</button>
       </form>
@@ -1651,8 +1656,11 @@
     if (email) lsSet('fam-last-email', email);
     if (S.authView === 'forgot') return forgot(email);
     if (S.authView === 'reset') {
+      if (f.password2 && f.password2.value !== password) { S.authErr = 'Those two passwords don\'t match.'; renderAuth(); return; }
+      if (!S.session) { S.authErr = 'Still checking the link. Wait a second and try again.'; renderAuth(); return; }
       const { error } = await sb.auth.updateUser({ password });
-      if (error) S.authErr = error.message; else { S.authView = 'signin'; history.replaceState(null, '', location.pathname); await boot(); return; }
+      if (error) S.authErr = /different/i.test(error.message) ? 'Pick a password you haven\'t used before.' : error.message;
+      else { S.authView = 'signin'; S.authErr = ''; history.replaceState(null, '', location.pathname); toast('New password saved ✓'); await boot(); return; }
     } else if (S.authView === 'signup') {
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: { app: 'family', name: f.name.value.trim(), mobile: f.mobile.value.trim() }, emailRedirectTo: location.origin + '/family/' } });
       if (error) S.authErr = /registered/i.test(error.message) ? 'That email already has a login (maybe from Trip Log). Sign in with that password instead.' : error.message;
@@ -1685,7 +1693,7 @@
     if (S.member) { syncCal(true); }
   }
   sb.auth.onAuthStateChange((evt, session) => {
-    if (evt === 'PASSWORD_RECOVERY') { S.session = session; S.authView = 'reset'; renderAuth(); return; }
+    if (evt === 'PASSWORD_RECOVERY' || (RECOVERY && S.authView === 'reset')) { S.session = session; S.user = session ? session.user : null; S.authView = 'reset'; renderAuth(); return; }
     const was = S.user && S.user.id;
     S.session = session; S.user = session ? session.user : null;
     if (!session) { S.loaded = false; render(); return; }
