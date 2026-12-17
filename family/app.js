@@ -15,7 +15,7 @@
   const $toast = document.getElementById('toast');
 
   const TABLES = ['people', 'members', 'events', 'school', 'shopping', 'recipes', 'meals', 'chores', 'chore_done', 'pocket',
-    'stars', 'rewards', 'reminders', 'birthdays', 'countdowns', 'bins', 'notices', 'contacts', 'settings', 'shift_types', 'nudges', 'todos'];
+    'stars', 'rewards', 'reminders', 'birthdays', 'countdowns', 'bins', 'notices', 'contacts', 'settings', 'shift_types', 'nudges', 'todos', 'join_requests'];
   const S = {
     session: null, user: null, member: null, loaded: false, authView: 'signin', authMsg: '', authErr: '',
     d: Object.fromEntries(TABLES.map((t) => [t, []])),
@@ -78,7 +78,7 @@
 
   // ------------------------------------------------------------------ data
   async function load(tables) {
-    const order = { todos: 'created_at', nudges: 'next_due', shift_types: 'sort', events: 'starts_at', school: 'starts_on', shopping: 'created_at', meals: 'day', chores: 'sort', reminders: 'due_on', countdowns: 'on_date', bins: 'sort', notices: 'created_at', contacts: 'sort', people: 'sort', recipes: 'title', stars: 'created_at' };
+    const order = { join_requests: 'created_at', todos: 'created_at', nudges: 'next_due', shift_types: 'sort', events: 'starts_at', school: 'starts_on', shopping: 'created_at', meals: 'day', chores: 'sort', reminders: 'due_on', countdowns: 'on_date', bins: 'sort', notices: 'created_at', contacts: 'sort', people: 'sort', recipes: 'title', stars: 'created_at' };
     await Promise.all((tables || TABLES).map(async (t) => {
       let q = sb.from('fam_' + t).select('*').limit(5000);
       if (order[t]) q = q.order(order[t], { ascending: !['notices', 'stars'].includes(t), nullsFirst: true });
@@ -298,23 +298,37 @@
 
   // ------------------------------------------------------------------ auth screens
   function renderAuth() {
-    const up = S.authView === 'signup', reset = S.authView === 'reset';
+    const v = S.authView || 'signin', up = v === 'signup', reset = v === 'reset', fg = v === 'forgot';
+    const lead = { signup: 'Create your login. Anthony approves new logins before you can see anything.', reset: 'Choose a new password', forgot: 'Type your email and we\'ll send you a link to choose a new password.' }[v] || 'The family calendar, lists and home bits';
+    const email = `<label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" required value="${esc(lsGet('fam-last-email') || '')}"></label>`;
+    const pw = `<label class="f"><span>${reset ? 'New password' : up ? 'Choose a password' : 'Password'}</span><input type="password" name="password" autocomplete="${up || reset ? 'new-password' : 'current-password'}" minlength="8" required>${up || reset ? '<small class="muted">At least 8 characters</small>' : ''}</label>`;
     $app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-192-v2.png" alt="">
-      <h1>Dunn Hub</h1><p class="lead">${reset ? 'Set a new password' : up ? 'Create the family login' : 'The family calendar, lists and home bits'}</p>
+      <h1>${fg ? 'Forgot password' : 'Dunn Hub'}</h1><p class="lead">${lead}</p>
       <form id="authForm" class="card">
-        ${reset ? '' : `<label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" required value="${esc(lsGet('fam-last-email') || '')}"></label>`}
-        <label class="f"><span>${reset ? 'New password' : 'Password'}</span><input type="password" name="password" autocomplete="${up || reset ? 'new-password' : 'current-password'}" minlength="8" required></label>
+        ${up ? `<label class="f"><span>Your name</span><input type="text" name="name" autocomplete="name" maxlength="80" required></label>
+          <label class="f"><span>Mobile</span><input type="tel" name="mobile" autocomplete="tel" maxlength="30" placeholder="07…"></label>` : ''}
+        ${reset ? '' : email}${fg ? '' : pw}
         ${S.authErr ? `<p class="err">${esc(S.authErr)}</p>` : ''}${S.authMsg ? `<p class="ok">${esc(S.authMsg)}</p>` : ''}
-        <button class="btn block" type="submit">${reset ? 'Save password' : up ? 'Create login' : 'Sign in'}</button>
+        <button class="btn block" type="submit">${reset ? 'Save password' : up ? 'Create my login' : fg ? 'Send reset link' : 'Sign in'}</button>
       </form>
-      ${reset ? '' : `<p style="text-align:center"><button class="link" data-auth="${up ? 'signin' : 'signup'}">${up ? 'Already set up? Sign in' : 'First time? Create the login'}</button></p>
-      ${up ? '' : '<p style="text-align:center"><button class="link" data-auth="forgot">Forgot password</button></p>'}`}
+      ${reset ? '' : `<p style="text-align:center">${v === 'signin' ? '<button class="link" data-auth="signup">New here? Create your login</button>' : '<button class="link" data-auth="signin">Back to sign in</button>'}</p>
+      ${v === 'signin' ? '<p style="text-align:center"><button class="link" data-auth="forgot">Forgot password?</button></p>' : ''}`}
     </div>`;
   }
-  function renderNotMember() {
-    $app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-192-v2.png" alt=""><h1>Not on the list</h1>
-      <p class="lead">${esc(S.user.email)} isn't on the Dunn family list. Ask Anthony or Zoe to add it in Home, then Settings.</p>
-      <button class="btn block ghost" data-act="signout">Sign out</button></div>`;
+  async function renderNotMember() {
+    const shell = (body) => { $app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-192-v2.png" alt="">${body}<button class="btn block ghost" style="margin-top:10px" data-act="signout">Sign out</button></div>`; };
+    const { data: req } = await sb.from('fam_join_requests').select('*').eq('email', S.user.email.toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (req && req.status === 'pending') return shell(`<h1>Waiting for approval</h1><p class="lead">Thanks ${esc(req.name.split(' ')[0])}. Anthony's been told. Once he approves you, tap below.</p><button class="btn block" data-act="recheck">Check again</button>`);
+    if (req && req.status === 'declined') return shell(`<h1>Not approved</h1><p class="lead">${esc(S.user.email)} wasn't approved for the Dunn family hub. If that's a mistake, ask Anthony.</p>`);
+    const meta = (S.user.user_metadata || {});
+    let ppl = []; try { const { data } = await sb.rpc('fam_join_people'); ppl = data || []; } catch (e) { /* picker is optional */ }
+    shell(`<h1>Nearly there</h1><p class="lead">Check your details and tell us who you are, then Anthony approves you.</p>
+      <form id="joinForm" class="card">
+        <label class="f"><span>Your name</span><input type="text" name="name" maxlength="80" required value="${esc(meta.name || '')}"></label>
+        <label class="f"><span>Mobile</span><input type="tel" name="mobile" maxlength="30" value="${esc(meta.mobile || '')}"></label>
+        <label class="f"><span>Who are you?</span><select name="person"><option value="">Someone else</option>${ppl.map((p) => `<option value="${esc(p.id)}" ${meta.name && p.name.toLowerCase() === String(meta.name).split(' ')[0].toLowerCase() ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+        <p class="err" id="joinErr" hidden></p>
+        <button class="btn block" type="submit">Request access</button></form>`);
   }
   function renderWho() {
     const ppl = S.d.people.filter((p) => p.kind === 'adult' && p.active);
@@ -348,6 +362,7 @@
     if (noLift.length) alerts.push(`<button class="alert bad" data-tab="cal"><span class="ic">🚗</span><span><b>${noLift.length} lift${noLift.length > 1 ? 's' : ''} not sorted this week</b>${noLift.slice(0, 3).map((o) => esc(o.e.title) + ' ' + dayLabel(o.start).toLowerCase()).join(' · ')}</span></button>`);
     const cl = clashes(occs.filter((o) => o.start < addDays(t, 7)));
     if (cl.size) { const f = [...cl][0]; alerts.push(`<button class="alert warn" data-tab="cal"><span class="ic">⚠️</span><span><b>Lift clash</b>${esc(personName(f.clashWho || f.e.driver))} is down for two runs at once, ${dayLabel(f.start).toLowerCase()}</span></button>`); }
+    if (S.member && S.member.role === 'admin' && joinWaiting().length) { const w = joinWaiting(); alerts.push(`<button class="alert info" data-join="${w[0].id}"><span class="ic">👋</span><span><b>${esc(w[0].name)} wants to join</b>${w.length > 1 ? `And ${w.length - 1} more. ` : ''}Tap to approve or decline</span></button>`); }
     // to-dos due today or overdue for this phone's person
     for (const td of myTodosNow()) alerts.push(`<div class="alert ${td.due_on < todayS() ? 'bad' : 'info'} nudge"><span class="ic">☑️</span><span style="flex:1"><b>${esc(td.title)}</b>${td.due_on < todayS() ? 'Overdue · ' + dayLabel(parse(td.due_on)) : 'To-do today'}${td.due_time ? ' ' + td.due_time.slice(0, 5) : ''}</span><button class="btn sm" data-todotick="${td.id}">Done</button></div>`);
     // reminders someone has set for this phone's person
@@ -1284,10 +1299,21 @@
       <div class="card"><h2>Google Calendar</h2>${gText}<button class="btn block ghost" data-act="sync">Sync now</button></div>
       <div class="card"><h2>Pocket money</h2><div class="row"><div class="grow"><div class="title">Each week, if every job is done</div></div><span>£</span><input id="pmAmt" type="number" min="0" step="0.5" value="${Number(setting('pocket_money', 5))}" style="width:90px"></div></div>
       <div class="card"><div class="card-h"><h2>People</h2></div>${S.d.people.map((p) => `<button class="row btnrow" data-person="${p.id}">${dot(p.id)}<div class="grow"><div class="title">${esc(p.name)}</div><div class="faint small">${p.kind === 'child' ? 'Child' : p.kind === 'group' ? 'Whole family' : p.kind === 'pet' ? 'Pet' : 'Adult'}${p.drives ? ' · does lifts' : ''}</div></div></button>`).join('')}<button class="btn block ghost" style="margin-top:8px" data-person="">Add a person</button></div>
+      ${admin && joinWaiting().length ? `<div class="card"><h2>Waiting to join</h2>${joinWaiting().map((r) => `<button class="row btnrow" data-join="${r.id}"><div class="grow"><div class="title">${esc(r.name)}</div><div class="faint small">${esc(r.email)}${r.mobile ? ' · ' + esc(r.mobile) : ''}${r.person ? ' · says they\'re ' + esc(personName(r.person)) : ''}</div></div><span class="btn sm">Review</span></button>`).join('')}</div>` : ''}
       <div class="card"><h2>Who can log in</h2>${S.d.members.map((m) => `<div class="row"><div class="grow"><div class="title">${esc(m.name)}</div><div class="faint small">${esc(m.email)}${m.person ? ' · always ' + esc(personName(m.person)) : ' · shared, pick a name per phone'}${m.role === 'admin' ? ' · can manage logins' : ''}</div></div>${admin && m.email !== S.user.email ? `<button class="icon-btn" data-delmember="${esc(m.email)}" aria-label="Remove">${ICON.trash}</button>` : ''}</div>`).join('')}
         ${admin ? `<form id="memberAdd" style="margin-top:12px"><label class="f"><span>Add a login (e.g. Nana)</span><input type="text" name="name" placeholder="Name" required></label><label class="f"><input type="email" name="email" placeholder="Their email" required></label><label class="f"><span>Who is it?</span><select name="person"><option value="">Shared (pick a name on each phone)</option>${S.d.people.filter((p) => p.kind === 'adult' && p.active).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><button class="btn block" type="submit">Add login</button></form><p class="muted small">They then open dunnworks.io/family, tap "Create the login" and use that email.</p>` : ''}</div>
       ${window.MONEY ? window.MONEY.settingsCard() : ''}
       <button class="btn block ghost" data-act="signout">Sign out</button>`;
+  }
+  const joinWaiting = () => (S.d.join_requests || []).filter((r) => r.status === 'pending');
+  function joinSheet(id) {
+    const r = S.d.join_requests.find((x) => x.id === id); if (!r) return;
+    openSheet(`<form id="approveForm" data-id="${esc(r.id)}"><div class="sheet-head"><h2>Let ${esc(r.name.split(' ')[0])} in?</h2><button type="button" class="icon-btn" data-close>${ICON.x}</button></div>
+      <p class="muted" style="margin-top:-6px">${esc(r.email)}${r.mobile ? ' · ' + esc(r.mobile) : ''}<br>Asked ${dayLabel(new Date(r.created_at)).toLowerCase()} at ${fmtT(new Date(r.created_at))}</p>
+      <label class="f"><span>Name</span><input type="text" name="name" maxlength="80" value="${esc(r.name)}"></label>
+      <label class="f"><span>Who is it?</span><select name="person"><option value="">Shared (picks a name on each phone)</option>${S.d.people.filter((p) => p.kind === 'adult' && p.active).map((p) => `<option value="${p.id}" ${r.person === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <p class="muted small">They'll see everything in Dunn Hub except other people's Money. Only approve people you know.</p>
+      <div class="sheet-actions"><button type="button" class="btn danger" data-act="declineJoin" data-id="${esc(r.id)}">Decline</button><button class="btn" type="submit">Approve</button></div></form>`);
   }
   function personSheet(id) {
     const p = S.d.people.find((x) => x.id === id) || { kind: 'adult', colour: '#16938f', drives: false, active: true };
@@ -1317,7 +1343,7 @@
     if (d.multi) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); const form = t.closest('form'); form.elements[d.multi].value = [...form.querySelectorAll(`[data-multi="${d.multi}"][aria-pressed="true"]`)].map((b) => b.dataset.v).join(','); const all = form.querySelector(`[data-everyone="${d.multi}"]`); if (all) all.setAttribute('aria-pressed', String(!form.elements[d.multi].value)); return; }
     if (d.single) { const form = t.closest('form'); form.querySelectorAll(`[data-single="${d.single}"]`).forEach((b) => b.setAttribute('aria-pressed', b === t)); form.elements[d.single].value = d.v; return; }
     if (d.tab) { S.tab = d.tab; S.sub = null; lsSet('fam-tab', d.tab); render(); window.scrollTo(0, 0); return; }
-    if (d.auth) { if (d.auth === 'forgot') return forgot(); S.authView = d.auth; S.authErr = S.authMsg = ''; renderAuth(); return; }
+    if (d.auth) { S.authView = d.auth; S.authErr = S.authMsg = ''; renderAuth(); return; }
     if (d.me) { S.me = d.me; lsSet('fam-me', d.me); closeSheetIfOpen(); render(); return; }
     if (d.home !== undefined) { S.tab = 'home'; S.sub = d.home || null; lsSet('fam-tab', 'home'); render(); window.scrollTo(0, 0); if (S.sub === 'settings') refreshGcal(); return; }
     if (d.filter !== undefined) { if (!d.filter) S.filter = []; else S.filter = S.filter.includes(d.filter) ? S.filter.filter((x) => x !== d.filter) : S.filter.concat(d.filter); render(); return; }
@@ -1382,6 +1408,7 @@
       catch (e) { toast(e.message); t.disabled = false; }
       return;
     }
+    if (d.join) return joinSheet(d.join);
     if (d.todoseg) { S.todoSeg = d.todoseg; render(); return; }
     if (d.todofilter) { S.todoFilter = d.todofilter; render(); return; }
     if (d.todo !== undefined && !t.closest('#sheet')) return todoSheet(d.todo || null);
@@ -1412,6 +1439,8 @@
       case 'calToday': S.calAnchor = new Date(); render(); return;
       case 'oneShift': return oneShiftSheet(todayS());
       case 'newNudge': return nudgeSheet();
+      case 'recheck': return boot();
+      case 'declineJoin': { if (!confirmInline(t, 'Sure?')) return; await upd('join_requests', { id: d.id }, { status: 'declined', decided_by: meName(), decided_at: new Date().toISOString() }); closeSheet(); toast('Declined'); return; }
       case 'addSub': { const box = $sheetCard.querySelector('.subtasks'); box.insertAdjacentHTML('beforeend', subRow({ text: '', done: false }, box.children.length)); box.lastElementChild.querySelector('input').focus(); return; }
       case 'delTodo': { if (!confirmInline(t, 'Sure?')) return; await deleteTodo(d.id); closeSheet(); return; }
       case 'alertsOn': return alertsOn();
@@ -1493,6 +1522,18 @@
     try {
       switch (f.id) {
         case 'authForm': return await doAuth(f);
+        case 'joinForm': {
+          const { error } = await sb.from('fam_join_requests').insert({ email: S.user.email.toLowerCase(), name: v('name'), mobile: v('mobile') || null, person: v('person') || null });
+          if (error) { const x = f.querySelector('#joinErr'); x.textContent = /duplicate/i.test(error.message) ? 'You\'ve already asked. Hang tight.' : error.message; x.hidden = false; if (sub) sub.disabled = false; return; }
+          return renderNotMember();
+        }
+        case 'approveForm': {
+          const r = S.d.join_requests.find((x) => x.id === f.dataset.id); if (!r) return;
+          const { error } = await sb.from('fam_members').upsert({ email: r.email, name: v('name') || r.name, role: 'adult', person: v('person') || null });
+          if (error) { toast(error.message); if (sub) sub.disabled = false; return; }
+          await upd('join_requests', { id: r.id }, { status: 'approved', decided_by: meName(), decided_at: new Date().toISOString() });
+          await load(['members']); closeSheet(); toast(`${r.name} approved ✓`); return;
+        }
         case 'evForm': {
           const sid = f.dataset.id;
           if (f.dataset.series && sid && sid.startsWith('g:')) { if (sub) sub.disabled = false; return askScope('Change just this one, or every one?', (scope) => saveEvent(f, scope)); }
@@ -1602,27 +1643,27 @@
   // ------------------------------------------------------------------ auth
   async function doAuth(f) {
     S.authErr = S.authMsg = '';
-    const email = f.email ? f.email.value.trim().toLowerCase() : '', password = f.password.value;
+    const email = f.email ? f.email.value.trim().toLowerCase() : '', password = f.password ? f.password.value : '';
     if (email) lsSet('fam-last-email', email);
+    if (S.authView === 'forgot') return forgot(email);
     if (S.authView === 'reset') {
       const { error } = await sb.auth.updateUser({ password });
       if (error) S.authErr = error.message; else { S.authView = 'signin'; history.replaceState(null, '', location.pathname); await boot(); return; }
     } else if (S.authView === 'signup') {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { app: 'family' }, emailRedirectTo: location.origin + '/family/' } });
-      if (error) S.authErr = /registered/i.test(error.message) ? 'That email already has a login. Sign in instead.' : error.message;
-      else if (!data.session) S.authMsg = 'Check your email to confirm, then come back and sign in.';
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { app: 'family', name: f.name.value.trim(), mobile: f.mobile.value.trim() }, emailRedirectTo: location.origin + '/family/' } });
+      if (error) S.authErr = /registered/i.test(error.message) ? 'That email already has a login (maybe from Trip Log). Sign in with that password instead.' : error.message;
+      else if (!data.session) { S.authView = 'signin'; S.authMsg = 'Nearly done. Tap the link in the email we\'ve just sent, then sign in here.'; }
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) S.authErr = /invalid/i.test(error.message) ? 'Email or password not right.' : error.message;
     }
     renderAuth();
   }
-  async function forgot() {
-    const input = document.querySelector('#authForm input[name=email]');
-    const email = input && input.value.trim();
-    if (!email) { S.authErr = 'Type your email first, then tap Forgot password.'; renderAuth(); return; }
-    await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/family/' });
-    S.authErr = ''; S.authMsg = 'If that email has a login, a reset link is on its way.'; renderAuth();
+  async function forgot(email) {
+    if (!email) { S.authErr = 'Type your email first.'; renderAuth(); return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/family/' });
+    if (error) { S.authErr = /rate|seconds/i.test(error.message) ? 'Just sent one. Wait a minute, then try again.' : error.message; renderAuth(); return; }
+    S.authErr = ''; S.authView = 'signin'; S.authMsg = 'Check your email for a link to choose a new password. It can take a minute (check junk too).'; renderAuth();
   }
 
   // shared with money.js (Money tab)

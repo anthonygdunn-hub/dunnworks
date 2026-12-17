@@ -19,3 +19,4 @@ alter publication supabase_realtime add table public.fam_todos;
 alter table public.fam_events add column if not exists rec_interval int, add column if not exists rec_days text[], add column if not exists rec_count int;
 alter table public.fam_todos add column if not exists rep_interval int not null default 1, add column if not exists rep_days text[], add column if not exists rep_until date, add column if not exists rep_count int, add column if not exists rep_done int not null default 0, add column if not exists rep_start date;
 alter table public.fam_nudges add column if not exists rep_interval int not null default 1, add column if not exists rep_days text[], add column if not exists rep_until date, add column if not exists rep_count int, add column if not exists sent_count int not null default 0;
+-- self sign-up with approval (17 Dec 2026): fam_join_requests, fam_join_people(), fam_join_notify trigger; fam_members.person
