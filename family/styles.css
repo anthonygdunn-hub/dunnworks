@@ -486,3 +486,10 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .theme-tg[aria-pressed="true"] .tsw { background: var(--teal); }
 .theme-tg[aria-pressed="true"] .tsw::after { transform: translateX(14px); background: #fff; }
 @media (max-width: 420px) { .theme-tg .tlbl { display: none; } .theme-tg { padding: 9px 10px; } }
+
+/* who can see */
+.vis { margin: 4px 0 14px; }
+.vis .picks { margin-bottom: 4px; }
+.vis-note { margin: 2px 0 0; }
+.lock { font-size: 12px; }
+#noticeAdd .vis { margin: 10px 0 0; }

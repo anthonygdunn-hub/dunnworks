@@ -126,6 +126,51 @@
 
   // ------------------------------------------------------------------ calendar maths
 
+
+  // ------------------------------------------------------------------ WHO CAN SEE (events, to-dos, reminders, notes)
+  // visible_to: null / '@full' = the grown-ups who see everything (not Nana); '*' = everyone; else just those people
+  const adults = () => S.d.people.filter((p) => p.kind === 'adult' && p.active);
+  const fullIds = () => adults().filter((p) => p.sees_all !== false).map((p) => p.id);
+  const viewerLimited = () => !!(S.member && S.member.person && (person(S.member.person) || {}).sees_all === false);
+  function visSet(vis, owner) {
+    const set = new Set(owner ? [owner] : []);
+    if (!vis || vis.includes('@full')) fullIds().forEach((id) => set.add(id));
+    if (vis && vis.includes('*')) adults().forEach((p) => set.add(p.id));
+    (vis || []).forEach((id) => { if (id !== '@full' && id !== '*') set.add(id); });
+    return set;
+  }
+  const isShared = (vis) => !vis || vis.includes('@full') || vis.includes('*');
+  const lockIcon = (x) => (isShared(x.visible_to) ? '' : ` <span class="lock" title="${esc(visText(x.visible_to, x.owner))}">🔒</span>`);
+  function visText(vis, owner) {
+    const ids = [...visSet(vis, owner)];
+    if (ids.length === 1 && ids[0] === S.me) return 'Only you';
+    return ids.map((id) => (id === S.me ? 'You' : personName(id))).join(', ');
+  }
+  // the default for something new: you and Zoe (or, for Nana, just herself)
+  const visDefault = () => (viewerLimited() ? [S.me] : null);
+  function visBox(vis, owner, kind) {
+    const set = visSet(vis, owner || S.me);
+    return `<div class="vis" data-vis><div class="f-l">👁️ Who can see this</div>
+      <div class="picks">${adults().map((p) => `<button type="button" class="pick" data-visp="${p.id}" aria-pressed="${set.has(p.id)}"${p.id === (owner || S.me) ? ' data-owner="1"' : ''}><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}<button type="button" class="pick" data-visjust aria-pressed="false">🔒 Just me</button></div>
+      <p class="muted small vis-note"></p></div>`;
+  }
+  function readVis(f) {
+    const box = f.querySelector('[data-vis]'); if (!box) return undefined;
+    const on = [...box.querySelectorAll('[data-visp][aria-pressed="true"]')].map((b) => b.dataset.visp);
+    const full = fullIds(), extra = on.filter((id) => !full.includes(id));
+    if (full.every((id) => on.includes(id))) return extra.length ? ['@full', ...extra] : null;
+    return on.length ? on : [S.me];
+  }
+  function visRefresh(f, kind) {
+    const box = f.querySelector('[data-vis]'); if (!box) return;
+    const vis = readVis(f), on = [...box.querySelectorAll('[data-visp][aria-pressed="true"]')];
+    box.querySelector('[data-visjust]').setAttribute('aria-pressed', String(on.length === 1 && on[0].dataset.owner === '1'));
+    const k = f.id === 'evForm' ? 'ev' : '';
+    box.querySelector('.vis-note').textContent = isShared(vis) ? (k === 'ev' ? 'Goes on the joint Google calendar too.' : '') : (k === 'ev' ? '🔒 Private: stays in Dunn Hub, not on the Google calendar.' : '🔒 Only the people ticked can see it.');
+  }
+  // ticking someone onto an event lets them see it (e.g. Nana's school run)
+  function visAutoAdd(f, ids) { const box = f.querySelector('[data-vis]'); if (!box) return; ids.forEach((id) => { const b = box.querySelector(`[data-visp="${id}"]`); if (b) b.setAttribute('aria-pressed', 'true'); }); visRefresh(f); }
+
   // ------------------------------------------------------------------ REPEAT RULES (events, to-dos, reminders)
   // rule = { freq: none|daily|weekly|monthly|yearly, n: every n, days: ['MO'..] (weekly), until: 'yyyy-mm-dd' | null, count: n | null }
   const WD = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], WD_L = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -448,7 +493,7 @@
     const clash = cl && cl.has(o) ? '<span class="chip clash">⚠️ clash</span>' : '';
     return sw('ev', e.id, `<button class="ev${e.sync_status !== 'synced' ? ' local' : ''}" data-ev="${esc(e.id)}" data-day="${o.day}">
       <span class="bar">${bars}</span><span class="time">${time}</span>
-      <span class="body"><span class="title">${esc(e.title)}${e.remind_mins != null ? ' <span class="bell" title="Phone alert set">🔔</span>' : ''}</span>
+      <span class="body"><span class="title">${esc(e.title)}${e.remind_mins != null ? ' <span class="bell" title="Phone alert set">🔔</span>' : ''}${lockIcon(e)}</span>
       ${whoLine(ppl)}${e.location ? `<span class="meta where">📍 ${esc(e.location)}</span>` : ''}${lift || clash ? `<span class="meta">${lift}${clash}</span>` : ''}</span></button>`, o.day);
   }
 
@@ -561,6 +606,7 @@
       <label class="f"><span>🔔 Phone alert</span><select name="remind_mins">${EV_ALERTS.map(([v, l]) => `<option value="${v}" ${String(e.remind_mins ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="remind-only" ${e.remind_mins == null ? 'hidden' : ''}><div class="f-l">Who gets the alert</div><div class="picks" style="margin-bottom:6px">${nudgeWho().map((p) => `<button type="button" class="pick" data-multi="remind_who" data-v="${p.id}" aria-pressed="${remindWho(e).includes(p.id)}"><span class="dot sm" style="background:${esc(p.colour)}"></span>${esc(p.id === S.me ? 'Me' : p.name)}</button>`).join('')}</div>
         <p class="muted small" style="margin:0 0 14px">All-day events alert at 9am. Repeating events alert every time.</p><input type="hidden" name="remind_who" value="${esc(remindWho(e).join(','))}"></div>
+      ${visBox(isNew ? visDefault() : e.visible_to, e.owner)}
       <label class="switch">Needs a lift<input type="checkbox" name="needs_lift" ${e.needs_lift ? 'checked' : ''}></label>
       <div class="lift-only" ${e.needs_lift ? '' : 'hidden'}><div class="f-l">⬆️ Who's dropping off</div><div class="picks" style="margin-bottom:14px">${legPick('driver')}</div><input type="hidden" name="driver" value="${esc(e.driver || '')}">
         <div class="f-l">⬇️ Who's picking up</div><div class="picks" style="margin-bottom:14px">${legPick('pickup')}</div><input type="hidden" name="pickup" value="${esc(e.pickup || '')}"></div>
@@ -580,6 +626,7 @@
   }
   function readEvent(f) {
     const ev = { id: f.dataset.id || undefined, title: f.elements.title.value.trim(), all_day: f.all_day.checked, location: f.location.value.trim(), notes: f.notes.value.trim(),
+      visible_to: readVis(f), owner: (S.d.events.find((x) => x.id === f.dataset.id) || {}).owner || S.me,
       people: f.people.value ? f.people.value.split(',') : ['family'], needs_lift: f.needs_lift.checked, driver: f.needs_lift.checked ? (f.driver.value || null) : null, pickup: f.needs_lift.checked ? (f.pickup.value || null) : null,
       ...(() => { const r = readRepeat(f); return r && r.freq !== 'none' ? { recurrence: r.freq, rec_interval: r.n, rec_days: r.freq === 'weekly' && r.days.length ? r.days : null, until_date: r.until, rec_count: r.count } : { recurrence: null, rec_interval: null, rec_days: null, until_date: null, rec_count: null }; })(),
       remind_mins: f.remind_mins.value === '' ? null : Number(f.remind_mins.value), remind_who: f.remind_mins.value === '' ? null : (f.remind_who.value ? f.remind_who.value.split(',') : [S.me]) };
@@ -904,7 +951,7 @@
     return bits.join(' · ');
   }
   const todoRow = (t) => sw('todo', t.id, `<div class="row todo-row${t.done_at ? ' done-item' : ''}"><button class="tick${t.done_at ? ' on' : ''}" data-todotick="${t.id}" aria-label="Done">${ICON.check}</button>
-    <button class="grow todo-open" data-todo="${t.id}"><div class="title">${esc(t.title)}</div><div class="faint small todo-meta">${todoMeta(t)}</div></button></div>`);
+    <button class="grow todo-open" data-todo="${t.id}"><div class="title">${esc(t.title)}${lockIcon(t)}</div><div class="faint small todo-meta">${todoMeta(t)}</div></button></div>`);
   function myTodosNow() {
     const ts = todayS();
     return S.d.todos.filter((t) => !t.done_at && t.due_on && t.due_on <= ts && (!t.assignee || t.assignee === S.me || person(t.assignee).kind !== 'adult'));
@@ -940,6 +987,7 @@
       <label class="f"><span>Phone alert</span><select name="alert">${TODO_ALERTS.map(([v, l]) => `<option value="${v}" ${alertSel === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="f-row todo-custom" ${alertSel === 'custom' ? '' : 'hidden'}><label class="f"><span>Alert date</span><input type="date" name="alert_date" value="${iso(al)}"></label><label class="f"><span>Alert time</span><input type="time" name="alert_time" value="${fmtT(al)}"></label></div>
       <p class="muted small todo-alert-note" ${alertSel ? '' : 'hidden'} style="margin:-6px 0 12px">Buzzes whoever it's for. Kids' to-dos buzz you instead.</p>
+      ${visBox(t.id ? t.visible_to : visDefault(), t.owner)}
       <label class="switch">Add to the calendar<input type="checkbox" name="on_calendar" ${t.on_calendar ? 'checked' : ''}></label>
       <p class="muted small" style="margin:-6px 0 14px">Goes on the Dunn Hub and Google calendar on the due date. Needs a due date.</p>
       <div class="f-l">Sub-tasks</div><div class="card subtasks" style="padding:4px 12px;margin-bottom:8px">${(t.subtasks || []).map((s, i) => subRow(s, i)).join('')}</div>
@@ -960,7 +1008,7 @@
     const at = new Date(t.alert_at);
     if (t.repeat === 'none' && at < new Date(Date.now() - 60e3)) return;
     const r = todoRule(t), off = t.due_on ? daysBetween(parse(t.due_on), parse(iso(at))) : 0;
-    await sb.from('fam_nudges').insert({ todo_id: t.id, to_person: alertWho(t), from_person: S.me, message: t.title.slice(0, 300), due_at: at.toISOString(), next_due: at.toISOString(),
+    await sb.from('fam_nudges').insert({ todo_id: t.id, visible_to: t.visible_to || null, owner: t.owner || S.me, to_person: alertWho(t), from_person: S.me, message: t.title.slice(0, 300), due_at: at.toISOString(), next_due: at.toISOString(),
       repeat: r.freq, rep_interval: r.n, rep_days: r.freq === 'weekly' && r.days.length ? shiftDays(r.days, off) : null, rep_until: r.until ? iso(addDays(parse(r.until), off)) : null, rep_count: r.count ? Math.max(1, r.count - (t.rep_done || 0)) : null });
   }
   // keep the to-do's calendar entry in step (goes to Google through fam-cal)
@@ -968,7 +1016,7 @@
     const evs = S.d.events.filter((e) => e.todo_id === t.id).sort((a, b) => String(a.starts_at || a.start_date).localeCompare(String(b.starts_at || b.start_date)));
     const ex = evs[0];
     if (!t.on_calendar || !t.due_on) { if (ex) await cal({ action: 'delete', id: ex.id, scope: ex.series_id ? 'all' : 'one' }); return; }
-    const ev = { title: '☑️ ' + t.title, people: [t.assignee || 'family'], notes: t.notes || '', location: '', needs_lift: false, driver: null, pickup: null, todo_id: t.id,
+    const ev = { title: '☑️ ' + t.title, people: [t.assignee || 'family'], notes: t.notes || '', location: '', needs_lift: false, driver: null, pickup: null, todo_id: t.id, visible_to: t.visible_to || null, owner: t.owner || S.me,
       ...(() => { const r = todoRule(t); return r.freq === 'none' ? { recurrence: null } : { recurrence: r.freq, rec_interval: r.n, rec_days: r.freq === 'weekly' && r.days.length ? r.days : null, until_date: r.until, rec_count: r.count ? Math.max(1, r.count - (t.rep_done || 0)) : null }; })() };
     if (t.due_time) { const s = todoDue(t); ev.all_day = false; ev.starts_at = s.toISOString(); ev.ends_at = new Date(s.getTime() + 30 * 60e3).toISOString(); }
     else { ev.all_day = true; ev.start_date = t.due_on; ev.end_date = iso(addDays(parse(t.due_on), 1)); }
@@ -979,7 +1027,8 @@
     const v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
     const id = f.dataset.id, old = S.d.todos.find((x) => x.id === id);
     const row = { title: v('title'), assignee: v('assignee') || null, due_on: v('due_on') || null, due_time: v('due_time') || null, ...repCols(readRepeat(f)),
-      on_calendar: f.on_calendar.checked, notes: v('notes') || null, subtasks: readSubs(f), updated_at: new Date().toISOString() };
+      on_calendar: f.on_calendar.checked, notes: v('notes') || null, subtasks: readSubs(f), updated_at: new Date().toISOString(), visible_to: readVis(f) };
+    if (!old) row.owner = S.me;
     const err = (m) => { const x = f.querySelector('#todoErr'); x.textContent = m; x.hidden = false; };
     if (row.repeat !== 'none' && !row.due_on) return err('Pick a due date for a repeating to-do. That\'s when it starts.');
     // a new or changed repeat starts again from this due date
@@ -1106,6 +1155,7 @@
       <label class="f"><span>Reminder</span><input type="text" name="message" required maxlength="300" value="${esc(n.message)}"></label>
       <div class="f-row"><label class="f"><span>Date</span><input type="date" name="date" value="${iso(due)}"></label><label class="f"><span>Time</span><input type="time" name="time" value="${fmtT(due)}"></label></div>
       ${repeatBox(nudgeRule(n), iso(due))}
+      ${visBox(n.visible_to, n.owner || n.from_person)}
       <p class="muted small">Changing the time to later sets it to go off again.</p>
       <div class="sheet-actions"><button class="btn pink" type="submit">Save</button></div></form>`);
   }
@@ -1192,6 +1242,7 @@
       <div class="f-l">When</div><div class="picks" style="margin-bottom:14px">${quick.map(([k, l]) => `<button type="button" class="pick" data-nudgewhen="${k}" aria-pressed="${k === 'now'}">${l}</button>`).join('')}</div><input type="hidden" name="when" value="now">
       <div class="f-row nudge-pick" hidden><label class="f"><span>Date</span><input type="date" name="date" value="${iso(later)}"></label><label class="f"><span>Time</span><input type="time" name="time" value="${fmtT(later)}"></label></div>
       ${repeatBox(normRule('none'), todayS())}
+      ${visBox(visDefault(), S.me)}
       <p class="err" id="nudgeErr" hidden></p>
       <div class="sheet-actions"><button class="btn pink" type="submit">Send reminder</button></div></form>`);
   }
@@ -1218,14 +1269,14 @@
   ];
   function vHome() {
     if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}More</button>` + ({ nudges: vNudges, shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
-    return header('More') + `<div class="tiles">${HOME.map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
+    return header('More') + `<div class="tiles">${HOME.filter(([k]) => !viewerLimited() || ['nudges', 'notices', 'settings'].includes(k)).map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
   }
   function listCard(title, addAttr, items, emptyMsg) {
     return `<div class="card-h"><h1>${title}</h1><button class="btn sm" ${addAttr}>＋ Add</button></div><div class="card">${items.length ? items.join('') : `<div class="empty">${emptyMsg}</div>`}</div>`;
   }
   function vNotices() {
-    return `<h1 style="margin-bottom:14px">Noticeboard</h1><form id="noticeAdd" class="card"><textarea name="body" placeholder="Leave a note for everyone…" required maxlength="500" style="min-height:70px"></textarea><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sm" type="submit">Post</button></div></form>
-      ${S.d.notices.map((n) => `<div class="card" style="padding:12px 14px"><div style="display:flex;gap:10px"><div class="grow" style="flex:1;white-space:pre-wrap">${n.pinned ? '📌 ' : ''}${esc(n.body)}</div>
+    return `<h1 style="margin-bottom:14px">Noticeboard</h1><form id="noticeAdd" class="card"><textarea name="body" placeholder="Leave a note…" required maxlength="500" style="min-height:70px"></textarea>${visBox(visDefault(), S.me)}<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sm" type="submit">Post</button></div></form>
+      ${S.d.notices.map((n) => `<div class="card" style="padding:12px 14px"><div style="display:flex;gap:10px"><div class="grow" style="flex:1;white-space:pre-wrap">${n.pinned ? '📌 ' : ''}${esc(n.body)}${lockIcon(n)}</div>
         <button class="icon-btn" data-pin="${n.id}" aria-label="Pin">${n.pinned ? '📌' : '📍'}</button><button class="icon-btn" data-delnotice="${n.id}" aria-label="Delete">${ICON.trash}</button></div>
         <div class="faint small">${esc(n.author || '')} · ${fmtD(new Date(n.created_at))}</div></div>`).join('')}`;
   }
@@ -1321,6 +1372,11 @@
       <div class="sheet-actions">${c.id ? `<button type="button" class="btn danger" data-act="delContact" data-id="${c.id}">Delete</button>` : ''}<button class="btn" type="submit">Save</button></div></form>`);
   }
   function vSettings() {
+    if (viewerLimited()) return `<h1 style="margin-bottom:14px">Settings</h1>
+      <div class="card"><h2>You</h2><div class="row"><div class="grow"><div class="title">${esc(meName())}</div><div class="faint small">${esc(S.user.email)}</div></div></div>
+        <div class="row"><div class="grow"><div class="title">Theme</div></div><select id="themeSel" style="width:auto">${[['', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}" ${(lsGet('fam-theme') || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      ${window.MONEY ? window.MONEY.settingsCard() : ''}
+      <button class="btn block ghost" data-act="signout">Sign out</button>`;
     const admin = S.member && S.member.role === 'admin';
     const g = S.gcal;
     const gText = !g ? '<p class="muted">Checking…</p>' : g.connected ? `<div class="alert good"><span class="ic">✅</span><span><b>Linked to ${esc(g.calendar_id)}</b>${g.last && g.last.at ? 'Last synced ' + fmtT(new Date(g.last.at)) + ' ' + dayLabel(new Date(g.last.at)).toLowerCase() : ''}</span></div>`
@@ -1354,12 +1410,14 @@
       <label class="f"><span>Name</span><input type="text" name="name" required value="${esc(p.name || '')}"></label>
       <div class="f-l">Colour</div><div class="picks" style="margin-bottom:14px">${cols.map((c) => `<button type="button" class="pick" data-single="colour" data-v="${c}" aria-pressed="${p.colour === c}"><span class="dot sm" style="background:${c}"></span></button>`).join('')}</div><input type="hidden" name="colour" value="${esc(p.colour)}">
       ${p.id === 'family' ? '' : `<label class="f"><span>Type</span><select name="kind"><option value="adult" ${p.kind === 'adult' ? 'selected' : ''}>Adult</option><option value="child" ${p.kind === 'child' ? 'selected' : ''}>Child (gets chores and stars)</option><option value="pet" ${p.kind === 'pet' ? 'selected' : ''}>Pet</option></select></label>
-      <label class="switch">Can do lifts<input type="checkbox" name="drives" ${p.drives ? 'checked' : ''}></label>`}
+      <label class="switch">Can do lifts<input type="checkbox" name="drives" ${p.drives ? 'checked' : ''}></label>
+      <label class="switch">Sees everything<input type="checkbox" name="sees_all" ${p.sees_all !== false ? 'checked' : ''}></label>
+      <p class="muted small" style="margin:-6px 0 14px">Off = they only see what's shared with them, plus their own things (like Nana).</p>`}
       <div class="sheet-actions"><button class="btn" type="submit">Save</button></div></form>`);
   }
 
   // ------------------------------------------------------------------ sheet
-  function openSheet(html) { $sheetCard.innerHTML = html; $sheetCard.scrollTop = 0; $sheet.hidden = false; $sheetCard.scrollTop = 0; requestAnimationFrame(() => { $sheetCard.scrollTop = 0; }); document.body.style.overflow = 'hidden'; const rf = $sheetCard.querySelector('form [data-rep]'); if (rf) repeatRefresh(rf.closest('form')); const f = $sheetCard.querySelector('input[type=text]:not([value]), input[type=text][value=""]'); if (f && !('ontouchstart' in window)) f.focus(); }
+  function openSheet(html) { $sheetCard.innerHTML = html; $sheetCard.scrollTop = 0; $sheet.hidden = false; $sheetCard.scrollTop = 0; requestAnimationFrame(() => { $sheetCard.scrollTop = 0; }); document.body.style.overflow = 'hidden'; const rf = $sheetCard.querySelector('form [data-rep]'); if (rf) repeatRefresh(rf.closest('form')); const vf = $sheetCard.querySelector('form [data-vis]'); if (vf) visRefresh(vf.closest('form')); const f = $sheetCard.querySelector('input[type=text]:not([value]), input[type=text][value=""]'); if (f && !('ontouchstart' in window)) f.focus(); }
   function closeSheet() { $sheet.hidden = true; $sheetCard.innerHTML = ''; delete $sheetCard.dataset.ev; document.body.style.overflow = ''; render(); }
 
   // ------------------------------------------------------------------ events: clicks
@@ -1372,6 +1430,9 @@
     if (d.swedit !== undefined || d.swdel !== undefined) return swAction(t.closest('.sw'), d.swedit !== undefined ? 'edit' : 'del');
     if (d.confirm !== undefined) { const fn = (S.confirmFns || [])[+d.confirm]; t.disabled = true; try { if (fn) await fn(); } catch (e) { toast(e.message); t.disabled = false; } return; }
     // pickers inside forms
+    if (d.visp) { if (d.owner && t.getAttribute('aria-pressed') === 'true') return; t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); visRefresh(t.closest('form')); return; }
+    if (d.visjust !== undefined) { const f = t.closest('form'); f.querySelectorAll('[data-visp]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.owner === '1'))); visRefresh(f); return; }
+    if (d.multi === 'people' && t.getAttribute('aria-pressed') !== 'true' && (person(d.v) || {}).sees_all === false) visAutoAdd(t.closest('form'), [d.v]);
     if (d.multi) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); const form = t.closest('form'); form.elements[d.multi].value = [...form.querySelectorAll(`[data-multi="${d.multi}"][aria-pressed="true"]`)].map((b) => b.dataset.v).join(','); const all = form.querySelector(`[data-everyone="${d.multi}"]`); if (all) all.setAttribute('aria-pressed', String(!form.elements[d.multi].value)); return; }
     if (d.single) { const form = t.closest('form'); form.querySelectorAll(`[data-single="${d.single}"]`).forEach((b) => b.setAttribute('aria-pressed', b === t)); form.elements[d.single].value = d.v; return; }
     if (d.tab) { S.tab = d.tab; S.sub = null; lsSet('fam-tab', d.tab); render(); window.scrollTo(0, 0); return; }
@@ -1580,7 +1641,7 @@
         case 'nudgeEditForm': {
           const due = new Date(v('date') + 'T' + (v('time') || '09:00'));
           if (isNaN(due)) { if (sub) sub.disabled = false; return; }
-          const row = Object.assign({ to_person: v('to'), message: v('message'), due_at: due.toISOString(), next_due: due.toISOString(), sent_count: 0 }, repCols(readRepeat(f)));
+          const row = Object.assign({ to_person: v('to'), message: v('message'), due_at: due.toISOString(), next_due: due.toISOString(), sent_count: 0, visible_to: readVis(f) }, repCols(readRepeat(f)));
           if (due > new Date()) Object.assign(row, { last_sent_at: null, done_at: null, done_by: null });
           await upd('nudges', { id: f.dataset.id }, row); closeSheet(); toast('Saved'); return;
         }
@@ -1589,7 +1650,7 @@
           const due = nudgeWhen(f);
           if (isNaN(due)) { const x = f.querySelector('#nudgeErr'); x.textContent = 'Pick a date and time'; x.hidden = false; if (sub) sub.disabled = false; return; }
           const now = v('when') === 'now';
-          const { data, error } = await sb.from('fam_nudges').insert(Object.assign({ to_person: v('to'), from_person: S.me, message: v('message'), due_at: due.toISOString(), next_due: due.toISOString() }, repCols(readRepeat(f)))).select().single();
+          const { data, error } = await sb.from('fam_nudges').insert(Object.assign({ to_person: v('to'), from_person: S.me, owner: S.me, visible_to: readVis(f), message: v('message'), due_at: due.toISOString(), next_due: due.toISOString() }, repCols(readRepeat(f)))).select().single();
           if (error) { const x = f.querySelector('#nudgeErr'); x.textContent = error.message; x.hidden = false; if (sub) sub.disabled = false; return; }
           let sentN = null;
           if (now) { try { sentN = (await nudgeFn({ kind: 'send_now', id: data.id })).sent; } catch (e) { /* the minute job will pick it up */ } }
@@ -1647,7 +1708,7 @@
         }
         case 'rewardForm': { const row = { title: v('title'), cost: Number(v('cost')), kid: v('kid') || null }; if (f.dataset.id) await upd('rewards', { id: f.dataset.id }, row); else await ins('rewards', row); closeSheet(); return; }
         case 'bonusForm': await ins('stars', { kid: f.dataset.kid, delta: Number(v('delta')), reason: v('reason') || (Number(v('delta')) > 0 ? 'Bonus' : 'Taken off'), by: meName() }); closeSheet(); toast('⭐ Stars updated'); return;
-        case 'noticeAdd': await ins('notices', { body: v('body'), author: meName() }); return;
+        case 'noticeAdd': await ins('notices', { body: v('body'), author: meName(), visible_to: readVis(f), owner: S.me }); return;
         case 'schoolForm': {
           const row = { kind: v('kind'), title: v('title'), people: v('people') ? v('people').split(',') : kids().map((k) => k.id), starts_on: v('starts_on'), ends_on: v('ends_on') || null, notes: v('notes') || null, created_by: meName(), updated_at: new Date().toISOString() };
           if (f.dataset.id) await upd('school', { id: f.dataset.id }, row); else await ins('school', row); closeSheet(); return;
@@ -1659,7 +1720,7 @@
         case 'contactForm': { const row = { name: v('name'), role: v('role') || null, phone: v('phone') || null, email: v('email') || null, notes: v('notes') || null }; if (f.dataset.id) await upd('contacts', { id: f.dataset.id }, row); else await ins('contacts', row); closeSheet(); return; }
         case 'personForm': {
           const row = { name: v('name'), colour: v('colour') };
-          if (f.elements.kind) { row.kind = v('kind'); row.drives = f.elements.drives.checked; }
+          if (f.elements.kind) { row.kind = v('kind'); row.drives = f.elements.drives.checked; row.sees_all = f.elements.sees_all.checked; }
           if (f.dataset.id) await upd('people', { id: f.dataset.id }, row);
           else { const id = v('name').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'person'; await ins('people', Object.assign({ id: S.d.people.some((p) => p.id === id) ? id + '-' + Date.now().toString(36).slice(-3) : id, sort: 100 + S.d.people.length }, row)); }
           closeSheet(); return;

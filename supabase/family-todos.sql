@@ -20,3 +20,5 @@ alter table public.fam_events add column if not exists rec_interval int, add col
 alter table public.fam_todos add column if not exists rep_interval int not null default 1, add column if not exists rep_days text[], add column if not exists rep_until date, add column if not exists rep_count int, add column if not exists rep_done int not null default 0, add column if not exists rep_start date;
 alter table public.fam_nudges add column if not exists rep_interval int not null default 1, add column if not exists rep_days text[], add column if not exists rep_until date, add column if not exists rep_count int, add column if not exists sent_count int not null default 0;
 -- self sign-up with approval (17 Dec 2026): fam_join_requests, fam_join_people(), fam_join_notify trigger; fam_members.person
+-- who can see (17 Dec 2026): visible_to/owner on fam_events, fam_todos, fam_nudges, fam_notices; fam_people.sees_all (Nana = false);
+-- fam_viewer_ids(), fam_viewer_limited(), fam_can_see() used by RLS; private events stay out of Google (sync_status 'private')

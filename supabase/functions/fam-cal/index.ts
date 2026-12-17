@@ -32,7 +32,11 @@ type Ev = {
   recurrence?: string | null; until_date?: string | null;
   remind_mins?: number | null; remind_who?: string[] | null; todo_id?: string | null;
   rec_interval?: number | null; rec_days?: string[] | null; rec_count?: number | null;
+  visible_to?: string[] | null; owner?: string | null;
 };
+// who can see: null / '@full' = everyone who sees everything, '*' = everyone, else just those people.
+// Only events everyone-who-sees-everything can see go to the joint Google calendar; the rest stay in Dunn Hub ('private').
+const shared = (ev: Ev) => !ev.visible_to || !ev.visible_to.length || ev.visible_to.includes("@full") || ev.visible_to.includes("*");
 
 // ---------------------------------------------------------------- google
 let tok: { v: string; exp: number } | null = null;
@@ -101,9 +105,10 @@ function parseRrule(lines: string[] | undefined) {
 const FOOT = "— Dunn Hub:";
 const stripFoot = (s?: string | null) => String(s ?? "").split("\n").filter((l) => !l.startsWith(FOOT)).join("\n").trim();
 
+type Person = { id: string; name: string; gcal_colour: string | null; sees_all?: boolean };
 async function people() {
-  const { data } = await db.from("fam_people").select("id,name,gcal_colour");
-  return (data ?? []) as { id: string; name: string; gcal_colour: string | null }[];
+  const { data } = await db.from("fam_people").select("id,name,gcal_colour,sees_all");
+  return (data ?? []) as Person[];
 }
 function infer(text: string, ppl: { id: string; name: string }[]) {
   const t = " " + text.toLowerCase() + " ";
@@ -111,7 +116,7 @@ function infer(text: string, ppl: { id: string; name: string }[]) {
     (p.id === "stanley" && /\bstan\b/.test(t)) || (p.id === "nana" && /\bamanda\b/.test(t))));
   return hit.length ? hit.map((p) => p.id) : ["family"];
 }
-function toGoogle(ev: Ev, ppl: { id: string; name: string; gcal_colour: string | null }[], withRecurrence: boolean) {
+function toGoogle(ev: Ev, ppl: Person[], withRecurrence: boolean) {
   const who = (ev.people?.length ? ev.people : ["family"]);
   const names = who.map((id) => ppl.find((p) => p.id === id)?.name ?? id);
   const nm = (id?: string | null) => id ? (ppl.find((p) => p.id === id)?.name ?? id) : "not sorted yet";
@@ -125,7 +130,8 @@ function toGoogle(ev: Ev, ppl: { id: string; name: string; gcal_colour: string |
     location: ev.location ?? "",
     description: (notes ? notes + "\n\n" : "") + foot,
     extendedProperties: { private: { fam_people: who.join(","), fam_driver: ev.driver ?? "", fam_pickup: ev.pickup ?? "", fam_lift: ev.needs_lift ? "1" : "0",
-      fam_remind: ev.remind_mins == null ? "" : String(ev.remind_mins), fam_remind_who: (ev.remind_who ?? []).join(","), fam_todo: ev.todo_id ?? "" } },
+      fam_remind: ev.remind_mins == null ? "" : String(ev.remind_mins), fam_remind_who: (ev.remind_who ?? []).join(","), fam_todo: ev.todo_id ?? "",
+      fam_vis: (ev.visible_to ?? []).join(","), fam_owner: ev.owner ?? "" } },
   };
   const colour = who.length === 1 ? ppl.find((p) => p.id === who[0])?.gcal_colour : null;
   if (colour) body.colorId = colour;
@@ -139,16 +145,20 @@ function toGoogle(ev: Ev, ppl: { id: string; name: string; gcal_colour: string |
   return body;
 }
 // deno-lint-ignore no-explicit-any
-function fromGoogle(e: any, ppl: { id: string; name: string }[]): Row {
+function fromGoogle(e: any, ppl: Person[]): Row {
   const p = e.extendedProperties?.private ?? {};
   const tagged = typeof p.fam_people === "string" && p.fam_people.length > 0;
+  const who: string[] = tagged ? p.fam_people.split(",") : infer(`${e.summary ?? ""} ${e.description ?? ""}`, ppl);
+  // not set in Dunn Hub: grown-ups who see everything, plus anyone else whose name is on it (e.g. Nana's school run)
+  const extra = ppl.filter((x) => x.sees_all === false && who.includes(x.id)).map((x) => x.id);
+  const vis = p.fam_vis ? String(p.fam_vis).split(",") : extra.length ? ["@full", ...extra] : null;
   return {
     id: "g:" + e.id, series_id: e.recurringEventId ?? null,
     title: e.summary || "(No title)", all_day: !!e.start?.date,
     starts_at: e.start?.dateTime ?? null, ends_at: e.end?.dateTime ?? null,
     start_date: e.start?.date ?? null, end_date: e.end?.date ?? null,
     location: e.location ?? null, notes: stripFoot(e.description) || null,
-    people: tagged ? p.fam_people.split(",") : infer(`${e.summary ?? ""} ${e.description ?? ""}`, ppl),
+    people: who, visible_to: vis, owner: p.fam_owner || null,
     driver: p.fam_driver || null, pickup: (p.fam_pickup === undefined ? p.fam_driver : p.fam_pickup) || null, needs_lift: p.fam_lift === "1",
     recurrence: null, until_date: null,
     remind_mins: p.fam_remind ? Number(p.fam_remind) : null, remind_who: p.fam_remind_who ? String(p.fam_remind_who).split(",") : null, todo_id: p.fam_todo || null,
@@ -240,13 +250,26 @@ function clean(ev: Ev, by: string): Row {
     recurrence: ev.recurrence && RRULE[ev.recurrence] ? ev.recurrence : null, until_date: ev.until_date || null,
     rec_interval: ev.recurrence ? Number(ev.rec_interval) || null : null, rec_days: ev.recurrence && ev.rec_days?.length ? ev.rec_days : null, rec_count: ev.recurrence ? Number(ev.rec_count) || null : null,
     remind_mins: ev.remind_mins ?? null, remind_who: ev.remind_who?.length ? ev.remind_who : null, todo_id: ev.todo_id || null,
-    source: "app", sync_status: "local", sync_error: null, created_by: by, updated_at: new Date().toISOString(),
+    visible_to: ev.visible_to?.length ? ev.visible_to : null, owner: ev.owner || null,
+    source: "app", sync_status: shared(ev) ? "local" : "private", sync_error: null, created_by: by, updated_at: new Date().toISOString(),
   };
 }
 async function save(ev: Ev, scope: string, by: string) {
   const ppl = await people();
   const existing = ev.id ? (await db.from("fam_events").select("*").eq("id", ev.id).maybeSingle()).data as Row | null : null;
   const isGoogle = !!existing && existing.id.startsWith("g:");
+  // private (not everyone can see it): keep it in Dunn Hub only, and take it off Google if it was there
+  if (!shared(ev)) {
+    if (isGoogle) {
+      if (!sa()) throw new Error("Google calendar isn't reachable right now, try again in a minute");
+      if (scope === "all" && existing!.series_id) { await g("DELETE", `/events/${encodeURIComponent(existing!.series_id as string)}`); await db.from("fam_events").delete().eq("series_id", existing!.series_id); }
+      else { await g("DELETE", `/events/${encodeURIComponent(existing!.id.slice(2))}`); await db.from("fam_events").delete().eq("id", existing!.id); }
+    }
+    const row = clean({ ...ev, id: isGoogle ? undefined : ev.id }, by);
+    const { error } = await db.from("fam_events").upsert(row);
+    if (error) throw new Error(error.message);
+    return { id: row.id, private: true };
+  }
   if (!sa() || (!isGoogle && !(await canReachGoogle()))) {
     if (isGoogle) throw new Error("Google calendar isn't reachable right now, try again in a minute");
     const row = clean(ev, by);
@@ -337,12 +360,22 @@ async function caller(req: Request) {
   return m ? email : null;
 }
 
+// can this person see that event? (the same "who can see" rules the app reads with, so nobody can change what they can't see)
+async function canSee(req: Request, id: string) {
+  const t = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const as = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${t}` } } });
+  const { data } = await as.from("fam_events").select("id").eq("id", id).maybeSingle();
+  return !!data;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const who = await caller(req);
   if (!who) return json({ error: "Family members only" }, 403);
   let b: Record<string, unknown> = {};
   try { b = await req.json(); } catch { /* empty */ }
+  const target = b.action === "delete" ? String(b.id ?? "") : b.action === "save" ? String((b.ev as Ev)?.id ?? "") : "";
+  if (target && who !== "cron" && who !== OWNER && !(await canSee(req, target))) return json({ error: "That event isn't yours to change" }, 403);
   const by = String(b.by ?? who).slice(0, 40);
   try {
     switch (b.action ?? "sync") {
