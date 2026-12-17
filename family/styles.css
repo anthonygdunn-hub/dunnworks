@@ -477,3 +477,12 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .rep-ends { margin-bottom: 12px; }
 .rep-sum { margin: 0 0 10px; padding: 9px 12px; background: var(--bg); border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--soft); text-align: center; }
 .rep-sum:empty { display: none; }
+
+/* light/dark switch (like dunnworks.io) */
+.top-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.theme-tg { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--soft); border-radius: 99px; padding: 8px 12px; font-weight: 700; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.theme-tg .tsw { position: relative; width: 30px; height: 16px; border-radius: 99px; background: var(--line); flex: none; }
+.theme-tg .tsw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold, #f2b33d); transition: transform .25s ease; }
+.theme-tg[aria-pressed="true"] .tsw { background: var(--teal); }
+.theme-tg[aria-pressed="true"] .tsw::after { transform: translateX(14px); background: #fff; }
+@media (max-width: 420px) { .theme-tg .tlbl { display: none; } .theme-tg { padding: 9px 10px; } }

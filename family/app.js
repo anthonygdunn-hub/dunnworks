@@ -291,9 +291,12 @@
     const t = [['today', 'Today', ICON.today], ['cal', 'Calendar', ICON.cal], ['food', 'Food', ICON.food], ['kids', 'Kids', ICON.kids], ['money', 'Money', ICON.money], ['home', 'More', ICON.home]];
     return `<div class="tabs"><div class="tabs-brand"><img src="icons/icon-192-v2.png" alt="" width="36" height="36"><b>Dunn Hub</b></div><nav>${t.map(([id, l, ic]) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${ic}${l}</button>`).join('')}</nav></div>`;
   }
+  // light/dark switch, like the Dunnworks site; shows the theme you're in now (saved choice, else the phone's)
+  const isDark = () => (lsGet('fam-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const themeBtn = () => `<button class="theme-tg" data-act="theme" aria-pressed="${isDark()}" title="Switch to ${isDark() ? 'light' : 'dark'} mode"><span class="tsw" aria-hidden="true"></span><span class="tlbl">${isDark() ? 'Dark' : 'Light'}</span></button>`;
   function header(title, sub) {
     return `<div class="top"><div><h1>${title}</h1>${sub ? `<div class="date">${sub}</div>` : ''}</div>
-      <button class="me" data-act="who">${dot(S.me)}${esc(meName())}</button></div>`;
+      <div class="top-acts">${themeBtn()}<button class="me" data-act="who">${dot(S.me)}${esc(meName())}</button></div></div>`;
   }
 
   // ------------------------------------------------------------------ auth screens
@@ -496,7 +499,7 @@
       body = `<div class="cal-split"><div class="month"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => `<span>${x}</span>`).join('')}</div><div class="mgrid">${cells}</div></div>
         <div class="day"><div class="day-h${sel === todayS() ? ' today' : ''}"><strong>${dayLabel(a)}</strong><span class="faint small">${fmtD(a)}</span></div>${it.n ? it.html : '<div class="empty">Nothing on this day.</div>'}</div></div>`;
     }
-    return `<div class="top"><div><h1>Calendar</h1>${view === 'list' ? `<div class="date">Next ${Math.round(S.calDays / 7)} weeks</div>` : ''}</div><button class="icon-btn" data-act="sync" aria-label="Sync with Google">${ICON.sync}</button></div>
+    return `<div class="top"><div><h1>Calendar</h1>${view === 'list' ? `<div class="date">Next ${Math.round(S.calDays / 7)} weeks</div>` : ''}</div><div class="top-acts">${themeBtn()}<button class="icon-btn" data-act="sync" aria-label="Sync with Google">${ICON.sync}</button></div></div>
       ${seg}<div class="chips">${chip('', 'Everyone')}${S.d.people.filter((p) => p.active).map((p) => chip(p.id, p.name, p.colour)).join('')}</div>${gnote}${nav}
       <div id="calBody">${body}</div>
       <button class="fab" data-act="newEvent" aria-label="Add to calendar">+</button>`;
@@ -1439,6 +1442,7 @@
       case 'calToday': S.calAnchor = new Date(); render(); return;
       case 'oneShift': return oneShiftSheet(todayS());
       case 'newNudge': return nudgeSheet();
+      case 'theme': { lsSet('fam-theme', isDark() ? 'light' : 'dark'); applyTheme(); render(); return; }
       case 'recheck': return boot();
       case 'declineJoin': { if (!confirmInline(t, 'Sure?')) return; await upd('join_requests', { id: d.id }, { status: 'declined', decided_by: meName(), decided_at: new Date().toISOString() }); closeSheet(); toast('Declined'); return; }
       case 'addSub': { const box = $sheetCard.querySelector('.subtasks'); box.insertAdjacentHTML('beforeend', subRow({ text: '', done: false }, box.children.length)); box.lastElementChild.querySelector('input').focus(); return; }
