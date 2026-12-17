@@ -307,6 +307,7 @@
   // ------------------------------------------------------------------ auth screens
   function renderAuth() {
     const v = S.authView || 'signin', up = v === 'signup', reset = v === 'reset', fg = v === 'forgot';
+    if (v === 'code') return renderCode();
     const lead = { signup: 'Create your login. Anthony approves new logins before you can see anything.', reset: 'Choose a new password for your Dunn Hub login. You\'ll use it from now on.', forgot: 'Type your email and we\'ll send you a link to choose a new password.' }[v] || 'The family calendar, lists and home bits';
     const email = `<label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" required value="${esc(lsGet('fam-last-email') || '')}"></label>`;
     const pw = `<label class="f"><span>${reset ? 'New password' : up ? 'Choose a password' : 'Password'}</span><input type="password" name="password" autocomplete="${up || reset ? 'new-password' : 'current-password'}" minlength="8" required>${up || reset ? '<small class="muted">At least 8 characters</small>' : ''}</label>`;
@@ -322,6 +323,29 @@
       ${reset ? '' : `<p style="text-align:center">${v === 'signin' ? '<button class="link" data-auth="signup">New here? Create your login</button>' : '<button class="link" data-auth="signin">Back to sign in</button>'}</p>
       ${v === 'signin' ? '<p style="text-align:center"><button class="link" data-auth="forgot">Forgot password?</button></p>' : ''}`}
     </div>`;
+  }
+  function renderCode() {
+    $app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-192-v2.png" alt="">
+      <h1>Check your email</h1><p class="lead">We've sent a code to <b>${esc(S.resetEmail || '')}</b>. Type it here with your new password. (It can take a minute, so check junk too.)</p>
+      <form id="codeForm" class="card">
+        <label class="f"><span>Code from the email</span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required style="font-size:22px;letter-spacing:.3em;text-align:center"></label>
+        <label class="f"><span>New password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><small class="muted">At least 8 characters</small></label>
+        <label class="f"><span>Type it again</span><input type="password" name="password2" autocomplete="new-password" minlength="8" required></label>
+        ${S.authErr ? `<p class="err">${esc(S.authErr)}</p>` : ''}
+        <button class="btn block" type="submit">Save new password</button>
+      </form>
+      <p style="text-align:center"><button class="link" data-act="resendCode">Send a new code</button></p>
+      <p style="text-align:center"><button class="link" data-auth="signin">Back to sign in</button></p></div>`;
+  }
+  async function doCode(f) {
+    const code = f.code.value.replace(/\s/g, ''), password = f.password.value;
+    if (password !== f.password2.value) { S.authErr = 'Those two passwords don\'t match.'; return renderCode(); }
+    S.authView = 'reset'; // stops the sign-in that verifying causes from opening the app before the password is saved
+    const { error } = await sb.auth.verifyOtp({ email: S.resetEmail, token: code, type: 'recovery' });
+    if (error) { S.authView = 'code'; S.authErr = /expired|invalid/i.test(error.message) ? 'That code is wrong or has expired. Check the latest email, or send a new code.' : error.message; return renderCode(); }
+    const { error: e2 } = await sb.auth.updateUser({ password });
+    if (e2) { S.authView = 'code'; S.authErr = /different/i.test(e2.message) ? 'Pick a password you haven\'t used before.' : e2.message; return renderCode(); }
+    S.authView = 'signin'; S.authErr = ''; toast('New password saved ✓'); await boot();
   }
   async function renderNotMember() {
     const shell = (body) => { $app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-192-v2.png" alt="">${body}<button class="btn block ghost" style="margin-top:10px" data-act="signout">Sign out</button></div>`; };
@@ -1449,6 +1473,7 @@
       case 'newNudge': return nudgeSheet();
       case 'theme': { lsSet('fam-theme', isDark() ? 'light' : 'dark'); applyTheme(); render(); return; }
       case 'recheck': return boot();
+      case 'resendCode': { const { error } = await sb.auth.resetPasswordForEmail(S.resetEmail, { redirectTo: location.origin + '/family/' }); S.authErr = error ? (/rate|seconds/i.test(error.message) ? 'Just sent one. Wait a minute, then try again.' : error.message) : ''; renderCode(); if (!error) toast('New code sent'); return; }
       case 'declineJoin': { if (!confirmInline(t, 'Sure?')) return; await upd('join_requests', { id: d.id }, { status: 'declined', decided_by: meName(), decided_at: new Date().toISOString() }); closeSheet(); toast('Declined'); return; }
       case 'addSub': { const box = $sheetCard.querySelector('.subtasks'); box.insertAdjacentHTML('beforeend', subRow({ text: '', done: false }, box.children.length)); box.lastElementChild.querySelector('input').focus(); return; }
       case 'delTodo': { if (!confirmInline(t, 'Sure?')) return; await deleteTodo(d.id); closeSheet(); return; }
@@ -1531,6 +1556,7 @@
     try {
       switch (f.id) {
         case 'authForm': return await doAuth(f);
+        case 'codeForm': return await doCode(f);
         case 'joinForm': {
           const { error } = await sb.from('fam_join_requests').insert({ email: S.user.email.toLowerCase(), name: v('name'), mobile: v('mobile') || null, person: v('person') || null });
           if (error) { const x = f.querySelector('#joinErr'); x.textContent = /duplicate/i.test(error.message) ? 'You\'ve already asked. Hang tight.' : error.message; x.hidden = false; if (sub) sub.disabled = false; return; }
@@ -1675,7 +1701,7 @@
     if (!email) { S.authErr = 'Type your email first.'; renderAuth(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/family/' });
     if (error) { S.authErr = /rate|seconds/i.test(error.message) ? 'Just sent one. Wait a minute, then try again.' : error.message; renderAuth(); return; }
-    S.authErr = ''; S.authView = 'signin'; S.authMsg = 'Check your email for a link to choose a new password. It can take a minute (check junk too).'; renderAuth();
+    S.authErr = ''; S.resetEmail = email; S.authView = 'code'; renderAuth();
   }
 
   // shared with money.js (Money tab)
@@ -1693,7 +1719,7 @@
     if (S.member) { syncCal(true); }
   }
   sb.auth.onAuthStateChange((evt, session) => {
-    if (evt === 'PASSWORD_RECOVERY' || (RECOVERY && S.authView === 'reset')) { S.session = session; S.user = session ? session.user : null; S.authView = 'reset'; renderAuth(); return; }
+    if (evt === 'PASSWORD_RECOVERY' || (RECOVERY && S.authView === 'reset') || (S.authView === 'reset' && S.resetEmail)) { S.session = session; S.user = session ? session.user : null; S.authView = 'reset'; renderAuth(); return; }
     const was = S.user && S.user.id;
     S.session = session; S.user = session ? session.user : null;
     if (!session) { S.loaded = false; render(); return; }
