@@ -1659,7 +1659,7 @@
       else if (!data.session) { S.authView = 'signin'; S.authMsg = 'Nearly done. Tap the link in the email we\'ve just sent, then sign in here.'; }
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) S.authErr = /invalid/i.test(error.message) ? 'Email or password not right.' : error.message;
+      if (error) S.authErr = /invalid/i.test(error.message) ? 'That password doesn\'t match this email. If you use Trip Log, it\'s the same password. Or tap Forgot password to set a new one.' : /confirm/i.test(error.message) ? 'Tap the link in the confirmation email first, then sign in.' : error.message;
     }
     renderAuth();
   }
