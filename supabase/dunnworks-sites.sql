@@ -225,3 +225,9 @@ create or replace view public.dw_site_views_all as
                 then public.dw_refhost(ref) else '(internal)' end r
     from public.dw_pageviews where at < timestamp with time zone '2026-11-16 00:00:00+00') y group by 1, 2, 3, 4;
 revoke all on public.dw_site_views_all from anon, authenticated;
+
+-- n19th (added 20 Dec 2026): counter on n19th.golf and its app, plus a 7pm daily email to hello@n19th.golf
+insert into public.dw_sites (slug, name, url, host, repo, gsc, tracker_on, sort)
+values ('n19th', 'n19th', 'https://n19th.golf/', 'n19th.golf', 'anthonygdunn-hub/n19th', 'sc-domain:n19th.golf', date '2026-12-20', 35)
+on conflict (slug) do nothing;
+-- select cron.schedule('n19th-daily-7pm', '3 18,19 * * *', $$select net.http_post(url := 'https://acdpgarasgfhvupzsbxf.supabase.co/functions/v1/dw-site-daily', headers := jsonb_build_object('Content-Type','application/json','x-cron',(select v from public.wb_private where k='cron')), body := '{"site":"n19th","to":"hello@n19th.golf"}'::jsonb, timeout_milliseconds := 30000)$$);
