@@ -549,6 +549,130 @@
     p.textContent = `🤝 ${room.code}`;
   }
 
+  /* =================================================================== zookeeper extras */
+  const ZOOFOOD = [['monkey', '🐒', 'bananas', '🍌'], ['penguin', '🐧', 'fish', '🐟'], ['rabbit', '🐰', 'carrots', '🥕'], ['panda', '🐼', 'bamboo', '🎋'], ['lion', '🦁', 'meat', '🍖'],
+    ['bear', '🐻', 'honey', '🍯'], ['giraffe', '🦒', 'leaves', '🌿'], ['squirrel', '🐿️', 'nuts', '🌰'], ['chicken', '🐔', 'corn', '🌽'], ['elephant', '🐘', 'watermelon', '🍉']];
+  const ZOOFACTS = { '🦁': 'Lions live in family groups called prides, and their roar can be heard miles away!', '🐘': 'Elephants are the biggest animals on land. They use their trunks like a hand.',
+    '🦒': 'Giraffes are the tallest animals in the world. Their tongues are blue!', '🐒': 'Monkeys use their long tails to swing and balance in the trees.', '🐧': 'Penguins cannot fly, but they are brilliant swimmers.',
+    '🐼': 'Pandas eat bamboo for about twelve hours every day!', '🦓': 'Every zebra has its own pattern of stripes, like a fingerprint.', '🐊': 'Crocodiles have been around since the time of the dinosaurs.',
+    '🦜': 'Some parrots can copy the words people say.', '🐻': 'Bears love honey, and some sleep all winter long.', '🦛': 'Hippos spend most of the day in water to keep cool.', '🐍': 'Snakes smell with their tongues!' };
+  const ZOO_JOB = JT.jobs().find((x) => x.id === 'zoo');
+  ZOO_JOB.acts.push(
+    { id: 'food', type: 'feed', title: 'Feed the right food', icon: '🍌' },
+    { id: 'sounds', type: 'find', title: 'Animal sounds', icon: '🔊',
+      items: [['ROAR', '🦁'], ['HISS', '🐍'], ['OOH OOH AAH AAH', '🐒'], ['SQUAWK', '🦜'], ['GROWL', '🐻'], ['TOO-WHIT TOO-WHOO', '🦉'], ['PAWOO', '🐘'], ['QUACK', '🦆'], ['MOO', '🐮'], ['BUZZ', '🐝']],
+      showWord: true, ask: (l) => `Listen! ${l}! Which animal makes that sound?` },
+  );
+
+  // game: drag (or tap) the right food to the hungry animal
+  games.feed = function (el, j, a, finish) {
+    const rounds = 5; let r = 0, cur = null, busy = false; const order = shuffle(ZOOFOOD);
+    el.innerHTML = `<div class="scene" id="fs"><div class="bgem">🌴 🌳 🌴</div><div class="patient bob" id="fa"></div></div>
+      <div class="dots">${Array.from({ length: rounds }, () => '<span class="dot"></span>').join('')}</div><div class="tools" id="ff"></div>`;
+    const fa = $('#fa', el), ff = $('#ff', el);
+    const next = () => {
+      cur = order[r % order.length]; fa.textContent = cur[1]; busy = false;
+      const foods = shuffle([cur].concat(shuffle(ZOOFOOD.filter((x) => x !== cur)).slice(0, 3)));
+      ff.innerHTML = foods.map((f, k) => `<button class="tool food" style="animation-delay:${k * 70}ms" data-f="${f[2]}">${f[3]}</button>`).join('');
+      speak(`The ${cur[0]} is hungry! Drag the right food to the ${cur[0]}.`);
+    };
+    const tryFood = async (btn) => {
+      if (busy) return;
+      if (btn.dataset.f === cur[2]) {
+        busy = true; sfx.good(); fa.classList.remove('ouch'); void fa.offsetWidth; fa.classList.add('ouch');
+        btn.style.visibility = 'hidden'; speak(`Yum! ${cur[0][0].toUpperCase() + cur[0].slice(1)}s love ${cur[2]}!`);
+        const h = document.createElement('div'); h.className = 'heart'; h.textContent = '😋'; h.style.left = '46%'; h.style.top = '30%'; $('#fs', el).appendChild(h); setTimeout(() => h.remove(), 1300);
+        el.querySelectorAll('.dot')[r].classList.add('on'); await wait(1900); r++;
+        if (r >= rounds) finish(rounds); else next();
+      } else { sfx.oops(); btn.classList.add('shake'); setTimeout(() => btn.classList.remove('shake'), 500); speak(`Yuck! A ${cur[0]} doesn't eat that. Try again!`); }
+    };
+    // drag with a finger, or just tap
+    let drag = null;
+    ff.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('.food'); if (!b || busy) return; e.preventDefault();
+      const ghost = document.createElement('div'); ghost.className = 'flyer'; ghost.textContent = b.textContent; document.body.appendChild(ghost);
+      drag = { b, ghost, x0: e.clientX, y0: e.clientY, moved: false };
+      const move = (ev) => { drag.moved = drag.moved || Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 12; ghost.style.left = ev.clientX - 30 + 'px'; ghost.style.top = ev.clientY - 30 + 'px'; };
+      move(e);
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); ghost.remove();
+        const r2 = $('#fs', el).getBoundingClientRect(); const over = ev.clientX > r2.left && ev.clientX < r2.right && ev.clientY > r2.top && ev.clientY < r2.bottom;
+        if (!drag.moved || over) tryFood(drag.b); drag = null;
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    });
+    next();
+  };
+
+  // pretend: zoo map and tour guide
+  T.zoomap = function (el, j) {
+    const spots = [['🦁', 'Lions', 18, 22], ['🐘', 'Elephants', 50, 16], ['🦒', 'Giraffes', 82, 24], ['🐒', 'Monkeys', 22, 56], ['🐧', 'Penguins', 52, 50], ['🦓', 'Zebras', 80, 58],
+      ['🐊', 'Crocodiles', 16, 84], ['🐼', 'Pandas', 40, 84], ['🦜', 'Parrots', 62, 84], ['🦛', 'Hippos', 86, 86]];
+    const d = PR.full(j, 'light', `<div class="zmap"><div class="zpath"></div><div class="zentry">🎟️ Entrance</div><div class="zcafe">🍦 Café</div>
+      ${spots.map(([em, name, x, y], k) => `<button class="zspot" style="left:${x}%;top:${y}%;animation-delay:${k * 80}ms" data-e="${em}" data-n="${name}"><span>${em}</span><small>${name}</small></button>`).join('')}</div>`,
+      PR.fbtn('welcome', '👋', 'Welcome') + PR.fbtn('tour', '🚶', 'Next stop') + PR.fbtn('bye', '🎁', 'Gift shop'));
+    let stop = -1;
+    const visit = (b) => {
+      d.querySelectorAll('.zspot').forEach((x) => x.classList.toggle('here', x === b));
+      speak(`Here are the ${b.dataset.n.toLowerCase()}! ${ZOOFACTS[b.dataset.e] || ''}`);
+    };
+    d.querySelector('.zmap').onclick = (e) => { const b = e.target.closest('.zspot'); if (!b) return; sfx.pop(); stop = [...d.querySelectorAll('.zspot')].indexOf(b); visit(b); };
+    PR.onBar(d, {
+      welcome: () => speak(`Welcome to ${KID}'s Zoo! Please follow me for the tour, and don't feed the animals!`),
+      tour: () => { const all = d.querySelectorAll('.zspot'); stop = (stop + 1) % all.length; visit(all[stop]); },
+      bye: () => speak('That is the end of the tour! The gift shop is this way. Thank you for visiting!'),
+    });
+    speak('You are the tour guide! Hold up the map and tap an animal to tell your visitors all about it.');
+  };
+
+  // pretend: baby animal nursery with a birth certificate
+  T.nursery = function (el, j) {
+    const BABIES = [['lion cub', '🦁'], ['baby elephant', '🐘'], ['baby giraffe', '🦒'], ['baby monkey', '🐒'], ['penguin chick', '🐧'], ['baby panda', '🐼'], ['baby zebra', '🦓'], ['tiger cub', '🐯']];
+    const st = { baby: null, milk: 0, kg: null };
+    const d = PR.full(j, 'light', '<div class="nursery" id="nu"></div>');
+    const nu = d.querySelector('#nu');
+    const step1 = () => {
+      nu.innerHTML = `<h2>🍼 Baby animal nursery</h2><p>A baby has been born at the zoo! Which baby is it?</p><div class="choices">${BABIES.map((b, k) => `<button class="choice" style="animation-delay:${k * 60}ms" data-k="${k}">${b[1]}</button>`).join('')}</div>`;
+      speak('A baby animal has been born at the zoo! Which baby is it?');
+      nu.querySelector('.choices').onclick = (e) => { const b = e.target.closest('.choice'); if (!b) return; sfx.pop(); st.baby = BABIES[+b.dataset.k]; step2(); };
+    };
+    const step2 = () => {
+      nu.innerHTML = `<div class="nbaby bob">${st.baby[1]}</div><p>Feed the ${st.baby[0]} its milk. Tap the bottle!</p>
+        <div class="milk"><div class="mfill" id="mf"></div></div><button class="bottle" id="bt">🍼</button>`;
+      speak(`Aww, a ${st.baby[0]}! It's hungry. Tap the bottle to feed it.`);
+      nu.querySelector('#bt').onclick = () => { st.milk = Math.min(100, st.milk + 20); sfx.pop(); nu.querySelector('#mf').style.width = st.milk + '%'; if (st.milk >= 100) { sfx.good(); speak('All full! Burp!'); setTimeout(step3, 1300); } };
+    };
+    const step3 = () => {
+      nu.innerHTML = `<div class="nbaby">${st.baby[1]}</div><div class="splat">⚖️</div><p>Pop the baby on the scales!</p><button class="donebtn" id="wg">Weigh the baby</button><div class="sread"><b id="kg"></b></div>`;
+      speak('Now weigh the baby on the scales.');
+      nu.querySelector('#wg').onclick = () => {
+        const kg = st.baby[1] === '🐘' ? 90 + rand(30) : st.baby[1] === '🦒' ? 50 + rand(20) : st.baby[1] === '🐧' ? 0.3 : 1 + rand(4);
+        st.kg = kg; sfx.beep(); nu.querySelector('#kg').textContent = kg + ' kg'; speak(`${kg} kilograms!`); setTimeout(step4, 1800);
+      };
+    };
+    const step4 = () => {
+      nu.innerHTML = `<div class="nbaby">${st.baby[1]}</div><p>What shall we call the baby?</p><input class="nm" id="bn" placeholder="e.g. Sparkle" maxlength="20" autocapitalize="words">
+        <p>Boy or girl?</p><div class="chips" id="bg"><button class="chip" data-v="Boy"><span>💙</span>Boy</button><button class="chip" data-v="Girl"><span>💗</span>Girl</button><button class="chip" data-v="Don't know yet"><span>❓</span>Don't know yet</button></div>
+        <button class="donebtn" id="cert">📜 Make the birth certificate</button>`;
+      speak('What shall we call the baby? Type a name.');
+      let sex = "Don't know yet";
+      nu.querySelector('#bg').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; sfx.pop(); nu.querySelectorAll('#bg .chip').forEach((x) => x.classList.toggle('on', x === c)); sex = c.dataset.v; };
+      nu.querySelector('#cert').onclick = () => {
+        const name = nu.querySelector('#bn').value.trim() || 'Baby';
+        const rec = { id: Date.now(), ts: Date.now(), job: 'zoo', icon: st.baby[1], style: 'report', heading: 'Zoo Birth Certificate', place: `${KID}'s Zoo`, jc: j.jc, who: "Baby's name", patient: name,
+          rows: [['Animal', `${st.baby[1]} ${st.baby[0]}`], ['Boy or girl', sex], ['Weight', `⚖️ ${st.kg} kg`], ['Fed', '🍼 A full bottle of milk']], imgs: [], sign: null, stamp: 'WELCOME TO THE ZOO', by: KID };
+        const list = PR.loadCases(); list.unshift(rec); PR.saveCases(list);
+        window.dispatchEvent(new CustomEvent('jt:report', { detail: rec }));
+        PR.viewer(rec, { fresh: true, ok: true, again: () => go(location.hash, true) });
+      };
+    };
+    step1();
+  };
+
+  const zk = PR.kits.zoo;
+  zk.splice(1, 0, { id: 'map', type: 'zoomap', title: 'Zoo map and tour', icon: '🗺️' }, { id: 'nursery', type: 'nursery', title: 'Baby animal nursery', icon: '🍼' });
+  FACTS.zoo.push('Baby kangaroos are called joeys, and they live in their mum\'s pouch.', 'A baby elephant can weigh as much as a grown-up man when it is born!');
+
   /* =================================================================== hooks used by the engine and pretend */
   JT.jobs().forEach((j) => addSharedTools(j.id));
 
