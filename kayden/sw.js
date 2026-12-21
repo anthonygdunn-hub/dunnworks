@@ -1,8 +1,8 @@
 /* Kayden's Job Town offline worker: keeps the app on the iPad so it opens with no Wi-Fi.
  * Bump VERSION whenever /jobtown/ or this folder changes. */
-const VERSION = 'jt-kayden-v6';
+const VERSION = 'jt-kayden-v7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
-  '/jobtown/styles.css?v=6', '/jobtown/engine.js?v=6', '/jobtown/pretend.js?v=6', '/jobtown/extras.js?v=6'];
+  '/jobtown/styles.css?v=7', '/jobtown/engine.js?v=7', '/jobtown/pretend.js?v=7', '/jobtown/extras.js?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

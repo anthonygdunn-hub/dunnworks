@@ -26,6 +26,8 @@
   const STYLES = [['✂️', 'Little trim', '£2'], ['💇', 'Bob', '£5'], ['🌀', 'Princess curls', '£7'], ['⚡', 'Spiky', '£4'], ['🌈', 'Rainbow colours', '£10'], ['🎀', 'Plaits', '£3'], ['🥚', 'Shiny bald', '£1']];
   const asPick = (list) => list.map((x) => [x[1], x[0]]);
 
+  const tempFace = (v) => v < 35.5 ? ['🥶', 'Cold'] : v < 37.6 ? ['🙂', 'Normal'] : v < 38.6 ? ['😓', 'A bit hot'] : ['🥵', 'Very hot'];
+
   /* ---------- the kits ---------- */
   const certificate = (heading, reasons, stamp) => ({ id: 'cert', type: 'form', style: 'certificate', title: heading, icon: '🏅', heading, who: 'Who gets it?', stamp, fields: [{ k: 'For', pick: reasons }] });
   const KITS = {
@@ -44,7 +46,7 @@
       { id: 'temp', type: 'thermometer', title: 'Thermometer', icon: '🌡️' },
       { id: 'xray', type: 'xray', title: 'X-ray machine', icon: '🩻' },
       { id: 'report', type: 'form', style: 'report', title: "Doctor's report", icon: '📋', heading: "Doctor's Report", who: "Patient's name", stamp: 'SEEN BY THE DOCTOR',
-        fields: [{ k: 'Where does it hurt?', pick: BODY, multi: true }, { k: 'How bad?', pick: HOWBAD }, { k: 'Temperature', pick: TEMP },
+        fields: [{ k: 'Where does it hurt?', pick: BODY, multi: true }, { k: 'How bad?', pick: HOWBAD }, { k: 'Temperature', temp: true },
           { k: 'What happened?', pick: [['Fell over', '🤸'], ['Bumped it', '💥'], ['Too many sweets', '🍬'], ['Caught a cold', '🤧'], ["Don't know", '🤷']] }, { k: 'Draw the poorly bit', draw: true }, { k: "Doctor's notes", text: true }] },
       { id: 'rx', type: 'form', style: 'prescription', title: 'Prescription', icon: '💊', heading: 'Prescription', who: "Patient's name", stamp: 'DOCTOR APPROVED',
         fields: [{ k: 'Medicine', pick: [['Tablets', '💊'], ['Spoon of medicine', '🥄'], ['Cream', '🧴'], ['Plaster', '🩹'], ['Bed rest', '🛏️'], ['Ice cream', '🍦'], ['Cuddles', '🤗']], multi: true },
@@ -55,7 +57,7 @@
       { id: 'temp', type: 'thermometer', title: 'Thermometer', icon: '🌡️' },
       { id: 'heart', type: 'heartbeat', title: 'Heartbeat monitor', icon: '💓' },
       { id: 'chart', type: 'form', style: 'report', title: 'Patient chart', icon: '📋', heading: 'Patient Chart', who: "Patient's name", stamp: 'CHECKED BY NURSE',
-        fields: [{ k: 'Temperature', pick: TEMP }, { k: 'Feeling', pick: FEEL }, { k: 'Given', pick: [['Medicine', '💊'], ['Plaster', '🩹'], ['Injection', '💉'], ['Drink of water', '💧'], ['Lolly', '🍭']], multi: true },
+        fields: [{ k: 'Temperature', temp: true }, { k: 'Feeling', pick: FEEL }, { k: 'Given', pick: [['Medicine', '💊'], ['Plaster', '🩹'], ['Injection', '💉'], ['Drink of water', '💧'], ['Lolly', '🍭']], multi: true },
           { k: 'Sleep', pick: [['Slept well', '😴'], ['Bit restless', '🥱'], ['Up all night', '🦉']] }, { k: "Nurse's notes", text: true }] },
       certificate('Bravery Certificate', [['Being super brave', '🦁'], ['Having an injection', '💉'], ['Being a great patient', '⭐']], 'WELL DONE'),
     ],
@@ -310,13 +312,22 @@
       ${t.who !== null ? `<div class="fld"><button class="fl" data-say="${esc(t.who || "Patient's name")}">🔊 ${esc(t.who || "Patient's name")}</button><input class="nm" type="text" placeholder="e.g. Daddy" autocomplete="off" autocapitalize="words" enterkeyhint="done"></div>` : ''}
       ${t.fields.map((f, i) => `<div class="fld" data-i="${i}"><button class="fl" data-say="${esc(f.k)}">🔊 ${esc(f.k)}${f.multi ? ' <small>(pick lots)</small>' : ''}</button>
         ${f.pick ? `<div class="chips">${f.pick.map((o) => `<button class="chip" data-v="${esc(o[0])}" data-e="${esc(o[1])}"><span>${o[1]}</span>${esc(o[0])}</button>`).join('')}</div>`
-          : f.draw ? '<div class="padhost"></div>' : '<textarea rows="3" placeholder="Write here…"></textarea>'}</div>`).join('')}
+          : f.draw ? '<div class="padhost"></div>'
+          : f.temp ? `<div class="tempin"><button class="tbtn" data-d="-1">➖</button><input class="tval" type="text" inputmode="decimal" placeholder="37.0" value="${JT.lastTemp ? JT.lastTemp.toFixed(1) : ''}"><span class="tunit">°C</span><button class="tbtn" data-d="1">➕</button><span class="tface">${JT.lastTemp ? tempFace(JT.lastTemp)[0] : '🌡️'}</span></div>`
+          : '<textarea rows="3" placeholder="Write here…"></textarea>'}</div>`).join('')}
       ${t.sign !== false ? `<div class="fld"><button class="fl" data-say="${esc(t.signLabel || 'Sign your name')}">🔊 ${esc(t.signLabel || 'Sign your name')}</button><div class="signhost"></div></div>` : ''}
       <button class="donebtn stampit">🔖 Stamp it!</button></div>`;
     el.querySelectorAll('.fld').forEach((fd) => {
       const i = fd.dataset.i; if (i === undefined) return;
       const f = t.fields[+i];
       if (f.draw) pads[i] = pad(fd.querySelector('.padhost'), 280);
+      if (f.temp) {
+        const inp = fd.querySelector('.tval'), face = fd.querySelector('.tface');
+        const show = () => { const v = parseFloat(inp.value); face.textContent = isNaN(v) ? '🌡️' : tempFace(v)[0]; };
+        inp.addEventListener('input', show);
+        fd.querySelectorAll('.tbtn').forEach((b) => b.onclick = () => { sfx.pop(); const v = parseFloat(inp.value) || 37; inp.value = Math.min(43, Math.max(32, v + 0.1 * +b.dataset.d)).toFixed(1); show(); });
+        inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (!isNaN(v)) speak(`${v.toFixed(1).replace('.', ' point ')} degrees. ${tempFace(v)[1]}.`, { quiet: true }); });
+      }
       if (f.pick) fd.querySelector('.chips').onclick = (e) => {
         const c = e.target.closest('.chip'); if (!c) return; sfx.pop();
         if (!f.multi) fd.querySelectorAll('.chip').forEach((x) => x !== c && x.classList.remove('on'));
@@ -334,6 +345,7 @@
         const i = fd.dataset.i; if (i === undefined) return; const f = t.fields[+i];
         if (f.pick) { const on = [...fd.querySelectorAll('.chip.on')].map((c) => c.dataset.e + ' ' + c.dataset.v); if (on.length) rec.rows.push([f.k, on.join(', ')]); }
         else if (f.draw) { const img = pads[i].get(); if (img) rec.imgs.push([f.k, img]); }
+        else if (f.temp) { const v = parseFloat(fd.querySelector('.tval').value); if (!isNaN(v)) { const [fc, lbl] = tempFace(v); rec.rows.push([f.k, `🌡️ ${v.toFixed(1)}°C ${fc} ${lbl}`]); } }
         else { const v = fd.querySelector('textarea').value.trim(); if (v) rec.rows.push([f.k, v]); }
       });
       const list = loadCases(); list.unshift(rec); const ok = saveCases(list);
@@ -579,20 +591,39 @@
       <rect id="merc" x="44" y="240" width="12" height="10" rx="6" fill="#e53935"/><circle cx="50" cy="270" r="30" fill="#e53935" stroke="#c9c2e0" stroke-width="4"/>
       ${[35, 36, 37, 38, 39, 40].map((v, k) => `<line x1="64" x2="76" y1="${230 - k * 40}" y2="${230 - k * 40}" stroke="#6b6390" stroke-width="3"/><text x="80" y="${236 - k * 40}" font-size="16" fill="#6b6390">${v}</text>`).join('')}</svg>
       <div class="treading"><b id="deg">--</b><span id="tface">🤔</span></div></div>`,
-      fbtn('n', '🙂', 'Normal') + fbtn('w', '😓', 'A bit hot') + fbtn('h', '🥵', 'Very hot') + fbtn('c', '🥶', 'Cold') + fbtn('r', '🎲', 'Surprise'));
+      fbtn('type', '🔢', 'Type the reading') + fbtn('n', '🙂', 'Normal') + fbtn('w', '😓', 'A bit hot') + fbtn('h', '🥵', 'Very hot') + fbtn('c', '🥶', 'Cold') + fbtn('rep', '📋', 'Put on report'));
     let tick = 0;
     const measure = (target, face, msg) => {
-      clearInterval(tick); const merc = d.querySelector('#merc'); let v = 34; speak('Pop it under their arm. Measuring…');
+      clearInterval(tick); JT.lastTemp = target; const merc = d.querySelector('#merc'); let v = Math.min(34, target - 0.5); speak('Pop it under their arm. Measuring…');
       tick = setInterval(() => {
-        v = Math.min(target, v + 0.1); const y = 230 - (v - 35) * 40; merc.setAttribute('y', y); merc.setAttribute('height', 250 - y);
+        v = Math.min(target, v + 0.1); const y = Math.max(20, Math.min(240, 230 - (v - 35) * 40)); merc.setAttribute('y', y); merc.setAttribute('height', 250 - y);
         d.querySelector('#deg').textContent = v.toFixed(1) + '°'; sfx.pop();
         if (v >= target) { clearInterval(tick); d.querySelector('#tface').textContent = face; sfx.beep(); setTimeout(sfx.beep, 200); speak(`${target.toFixed(1).replace('.', ' point ')} degrees. ${msg}`); }
       }, 60);
     };
     onLeave(() => clearInterval(tick));
     const opts = { n: [37, '🙂', 'That is normal!'], w: [38.2, '😓', 'A bit hot. Have a drink of water.'], h: [39.6, '🥵', 'Very hot! Straight to bed!'], c: [35.4, '🥶', 'Brrr, you are cold! Get a blanket.'] };
-    onBar(d, { n: () => measure(...opts.n), w: () => measure(...opts.w), h: () => measure(...opts.h), c: () => measure(...opts.c), r: () => measure(...opts[pick(['n', 'w', 'h', 'c'])]) });
-    speak('Pick how hot your patient is, then measure!');
+    const msgs = { Cold: 'Brrr, you are cold! Get a blanket.', Normal: 'That is normal!', 'A bit hot': 'A bit hot. Have a drink of water.', 'Very hot': 'Very hot! Straight to bed!' };
+    const typed = () => {
+      const o = document.createElement('div'); o.className = 'overlay'; o.style.setProperty('--jc', j.jc);
+      let val = '';
+      o.innerHTML = `<div class="winbox"><div style="font-size:54px">🌡️</div><h2>Type the reading</h2><div class="tread2"><b id="tv">--.-</b> °C</div>
+        <div class="tkeys">${'789456123.0⌫'.split('').map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
+        <div class="winbtns"><button class="main" id="tok">✅ Measure</button><button id="tx">Cancel</button></div></div>`;
+      document.body.appendChild(o); speak('Type the temperature. Normal is about thirty seven.');
+      const tv = o.querySelector('#tv');
+      o.querySelector('.tkeys').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sfx.beep(); const k = b.dataset.k;
+        if (k === '⌫') val = val.slice(0, -1); else if (k === '.' ) { if (!val.includes('.') && val) val += '.'; } else if (val.replace('.', '').length < 3) val += k;
+        tv.textContent = val || '--.-'; };
+      o.querySelector('#tx').onclick = () => o.remove();
+      o.querySelector('#tok').onclick = () => {
+        const v = parseFloat(val); if (isNaN(v) || v < 30 || v > 45) { sfx.oops(); speak('Hmm, that does not look right. Try a number like thirty seven point five.'); return; }
+        o.remove(); const [fc, lbl] = tempFace(v); measure(v, fc, msgs[lbl]);
+      };
+    };
+    const goReport = () => { const f = (KITS[j.id] || []).find((t) => t.type === 'form' && t.fields.some((x) => x.temp)); if (!JT.lastTemp) { speak('Take a temperature first!'); return; } if (f) go(`#/kit/${j.id}/${f.id}`); };
+    onBar(d, { type: typed, n: () => measure(...opts.n), w: () => measure(...opts.w), h: () => measure(...opts.h), c: () => measure(...opts.c), rep: goReport });
+    speak('Take your patient\'s temperature! Type the reading, or pick how hot they are.');
   }
 
   /* ---------- gadget: x-ray ---------- */

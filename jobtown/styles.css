@@ -535,3 +535,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .mfill{height:100%;width:0;background:linear-gradient(90deg,#fff,#dfe9ff);transition:width .4s;border-right:3px solid #9ab}
 .bottle{font-size:100px;animation:wiggle 1.5s infinite}
 .nursery .nm{width:min(80vw,420px);font:inherit;font-size:28px;font-weight:700;border:3px solid #e6e1f3;border-radius:16px;padding:10px 14px;text-align:center}
+
+/* temperature input */
+.tempin{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tempin .tval{width:150px !important;text-align:center;font-size:36px !important}
+.tunit{font-size:30px;font-weight:800}
+.tbtn{width:56px;height:56px;border-radius:18px;background:#f4f1fb;font-size:24px}
+.tempin .tface{font-size:48px}
+.tread2{font-size:34px;font-weight:800;margin:6px 0 10px}.tread2 b{font-size:64px;font-family:"Courier New",monospace;color:#e53935}
+.tkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 auto 14px;max-width:300px}
+.tkeys button{height:64px;border-radius:18px;background:#f4f1fb;font-size:30px;font-weight:800}
+.tkeys button:active{transform:scale(.92)}
