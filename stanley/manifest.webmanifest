@@ -1,7 +1,7 @@
 {
   "name": "Stanley's Job Town",
   "short_name": "Stanley's Jobs",
-  "description": "Pretend to be an optician, doctor, nurse, firefighter and more.",
+  "description": "Pretend to be an optician, doctor, firefighter, astronaut and lots more.",
   "start_url": "/stanley/",
   "scope": "/stanley/",
   "display": "standalone",

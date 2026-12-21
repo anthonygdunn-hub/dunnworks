@@ -1,7 +1,7 @@
 {
   "name": "Shyla's Job Town",
   "short_name": "Shyla's Jobs",
-  "description": "Pretend to be an optician, doctor, nurse, firefighter and more.",
+  "description": "Pretend to be an optician, doctor, firefighter, astronaut and lots more.",
   "start_url": "/shyla/",
   "scope": "/shyla/",
   "display": "standalone",

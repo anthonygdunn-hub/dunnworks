@@ -230,6 +230,117 @@
           items: [['bananas', '🍌'], ['apples', '🍎'], ['milk', '🥛'], ['bread', '🍞'], ['cheese', '🧀'], ['eggs', '🥚'], ['carrots', '🥕'], ['grapes', '🍇'], ['a lemon', '🍋'], ['strawberries', '🍓'], ['broccoli', '🥦'], ['a watermelon', '🍉']],
           ask: (l) => `Excuse me, can I have ${l}, please?` },
       ] },
+    { id: 'builder', name: 'Builder', icon: '🏗️', person: P('👷‍♀️', '👷‍♂️'), jc: '#f9a825', place: 'Building Site',
+      hi: 'You are a builder! Hard hat on, let\'s build something.',
+      acts: [
+        { id: 'house', type: 'care', title: 'Build a house', icon: '🏠', patient: '🏠', bg: '🏗️ 🧱',
+          steps: [['Put on your hard hat.', '⛑️'], ['Lay the bricks.', '🧱'], ['Saw the wood for the roof.', '🪚'], ['Hammer in the nails. Bang bang!', '🔨'], ['Put in the windows.', '🪟']],
+          thanks: 'The house is finished! It looks brilliant!' },
+        { id: 'tools', type: 'find', title: 'Pass me the tool', icon: '🧰',
+          items: [['hammer', '🔨'], ['saw', '🪚'], ['spanner', '🔧'], ['screwdriver', '🪛'], ['ladder', '🪜'], ['bricks', '🧱'], ['paintbrush', '🖌️'], ['nut and bolt', '🔩']],
+          ask: (l) => `Pass me the ${l}, please!` },
+        { id: 'holes', type: 'tap', title: 'Fill the potholes', icon: '🕳️', target: '🕳️', hit: '🧱', count: 10, ground: '🚧 🚜 🚧',
+          say: 'Bumpy road! Tap the holes to fill them in!' },
+      ] },
+    { id: 'pilot', name: 'Pilot', icon: '✈️', person: P('👩‍✈️', '👨‍✈️'), jc: '#1e88e5', place: 'Airport',
+      hi: 'You are the pilot! Fasten your seatbelts, we\'re off!',
+      acts: [
+        { id: 'takeoff', type: 'care', title: 'Take off', icon: '🛫', bg: '✈️ 🛫',
+          steps: [['Load the suitcases onto the plane.', '🧳'], ['Put on your headset.', '🎧'], ['Talk to the control tower.', '📡'], ['Zoom down the runway and take off!', '✈️']],
+          thanks: 'Wheee! We\'re flying! Thank you captain!' },
+        { id: 'fly', type: 'find', title: 'Fly to the right place', icon: '🗺️',
+          items: [['Paris', '🗼'], ['the beach', '🏖️'], ['the snowy mountains', '🏔️'], ['the desert', '🏜️'], ['the volcano', '🌋'], ['the castle', '🏰'], ['the island', '🏝️'], ['the big city', '🏙️']],
+          ask: (l) => `The passengers want to go to ${l}! Tap it!` },
+        { id: 'clouds', type: 'tap', title: 'Clear the clouds', icon: '☁️', target: '☁️', hit: '✨', count: 10, ground: '✈️',
+          say: 'Cloudy skies! Tap the clouds so you can see where you\'re going!' },
+      ] },
+    { id: 'astronaut', name: 'Astronaut', icon: '🚀', person: P('👩‍🚀', '👨‍🚀'), jc: '#5e35b1', place: 'Space Station',
+      hi: 'You are an astronaut! Let\'s blast off into space!',
+      acts: [
+        { id: 'blast', type: 'care', title: 'Blast off', icon: '🚀', patient: P('👩‍🚀', '👨‍🚀'), bg: '⭐ 🌙 ⭐',
+          steps: [['Climb into the rocket.', '🚀'], ['Count down. Three, two, one!', '🔢'], ['Blast off!', '🔥'], ['Plant a flag on the moon.', '🚩']],
+          thanks: 'We made it to the moon! One small step!' },
+        { id: 'space', type: 'find', title: 'Fly through space', icon: '🪐',
+          items: [['the Moon', '🌙'], ['the Sun', '☀️'], ['Saturn', '🪐'], ['Earth', '🌍'], ['a star', '⭐'], ['a comet', '☄️'], ['the alien', '👽'], ['the satellite', '🛰️']],
+          ask: (l) => `Mission control says: fly to ${l}!` },
+        { id: 'rocks', type: 'tap', title: 'Zap the space rocks', icon: '💥', target: '🪨', hit: '💥', count: 10, ground: '🌍 🌙',
+          say: 'Space rocks ahead! Tap them to zap them!' },
+      ] },
+    { id: 'farmer', name: 'Farmer', icon: '🚜', person: P('👩‍🌾', '👨‍🌾'), jc: '#7cb342', place: 'Farm',
+      hi: 'You are the farmer! The animals are waiting for you.',
+      acts: [
+        { id: 'morning', type: 'care', title: 'Morning jobs', icon: '🐮', patient: '🐮', bg: '🌾 🏡 🌾',
+          steps: [['Milk the cow.', '🥛'], ['Feed the chickens.', '🌾'], ['Collect the eggs.', '🥚'], ['Drive the tractor to the field.', '🚜']],
+          thanks: 'Moo! Thank you, farmer!' },
+        { id: 'sounds', type: 'find', title: 'Who says that?', icon: '🔊',
+          items: [['moo', '🐮'], ['oink', '🐷'], ['baa', '🐑'], ['quack', '🦆'], ['neigh', '🐴'], ['cluck', '🐔'], ['woof', '🐶'], ['meow', '🐱']],
+          ask: (l) => `Which animal says ${l}?` },
+        { id: 'apples', type: 'tap', title: 'Pick the apples', icon: '🍎', target: '🍎', hit: '🧺', count: 12, ground: '🌳 🌳 🌳',
+          say: 'The apples are ready! Tap them to pick them!' },
+      ] },
+    { id: 'zoo', name: 'Zookeeper', icon: '🦁', person: P('🙋‍♀️', '🙋‍♂️'), jc: '#ff8f00', place: 'Zoo',
+      hi: 'You are the zookeeper! Time to look after the animals.',
+      acts: [
+        { id: 'feed', type: 'find', title: 'Feeding time', icon: '🍖',
+          items: [['lion', '🦁'], ['elephant', '🐘'], ['giraffe', '🦒'], ['monkey', '🐒'], ['penguin', '🐧'], ['zebra', '🦓'], ['panda', '🐼'], ['crocodile', '🐊'], ['tiger', '🐯'], ['koala', '🐨']],
+          ask: (l) => `The ${l} is hungry! Tap the ${l}.` },
+        { id: 'bath', type: 'care', title: 'Bath the elephant', icon: '🐘', patient: '🐘', bg: '🌴 🌴',
+          steps: [['Fill the bucket with water.', '🪣'], ['Scrub with the sponge.', '🧽'], ['Rinse with the hose. Splash!', '💦'], ['Give them a juicy watermelon.', '🍉']],
+          thanks: 'Pawoo! The elephant is all clean!' },
+        { id: 'monkeys', type: 'tap', title: 'Catch the cheeky monkeys', icon: '🐒', target: '🐒', hit: '🍌', count: 10, ground: '🌴 🌳 🌴',
+          say: 'The monkeys escaped! Tap them to give them a banana!' },
+      ] },
+    { id: 'hair', name: 'Hairdresser', icon: '💇', person: P('💇‍♀️', '💇‍♂️'), jc: '#ec407a', place: 'Salon',
+      hi: 'You are the hairdresser! Who wants a new hairstyle?',
+      acts: [
+        { id: 'style', type: 'dress', kind: 'hair', title: 'Make a hairstyle', icon: '✂️' },
+        { id: 'wash', type: 'care', title: 'Wash and blow-dry', icon: '🧴', bg: '🪞 💈',
+          steps: [['Wash their hair with shampoo.', '🧴'], ['Snip snip with your scissors.', '✂️'], ['Comb it nice and neat.', '🪮'], ['Dry it with the hairdryer.', '💨'], ['Show them in the mirror.', '🪞']],
+          thanks: 'I love my new hair! Thank you!' },
+      ] },
+    { id: 'postie', name: 'Postie', icon: '📮', person: P('👩', '👨'), jc: '#d32f2f', place: 'Post Office',
+      hi: 'You are the postie! Lots of letters and parcels to deliver.',
+      acts: [
+        { id: 'deliver', type: 'find', title: 'Deliver the letters', icon: '✉️',
+          items: [['number 1', '1️⃣'], ['number 2', '2️⃣'], ['number 3', '3️⃣'], ['number 4', '4️⃣'], ['number 5', '5️⃣'], ['number 6', '6️⃣'], ['number 7', '7️⃣'], ['number 8', '8️⃣'], ['number 9', '9️⃣']],
+          ask: (l) => `This letter is for house ${l}. Which door?` },
+        { id: 'parcel', type: 'care', title: 'Deliver a parcel', icon: '📦', bg: '🏠 🏡',
+          steps: [['Pick up the parcel.', '📦'], ['Stick on the address label.', '🏷️'], ['Drive the post van.', '🚐'], ['Ring the doorbell. Ding dong!', '🔔']],
+          thanks: 'A parcel for me? Thank you, postie!' },
+      ] },
+    { id: 'mechanic', name: 'Mechanic', icon: '🔧', person: P('👩‍🔧', '👨‍🔧'), jc: '#546e7a', place: 'Garage',
+      hi: 'You are the mechanic! Let\'s fix some motors.',
+      acts: [
+        { id: 'car', type: 'care', title: 'Fix the car', icon: '🚗', patient: '🚗', bg: '🔧 🛞',
+          steps: [['Change the flat tyre.', '🛞'], ['Tighten the bolts with your spanner.', '🔧'], ['Fill it up with fuel.', '⛽'], ['Wash it until it sparkles.', '🧽']],
+          thanks: 'Beep beep! The car works again!' },
+        { id: 'next', type: 'find', title: 'Next job, please', icon: '📋',
+          items: [['the bus', '🚌'], ['the tractor', '🚜'], ['the motorbike', '🏍️'], ['the bike', '🚲'], ['the racing car', '🏎️'], ['the lorry', '🚚'], ['the taxi', '🚕'], ['the scooter', '🛴']],
+          ask: (l) => `Next job: fix ${l}! Tap it.` },
+      ] },
+    { id: 'scientist', name: 'Scientist', icon: '🔬', person: P('👩‍🔬', '👨‍🔬'), jc: '#00897b', place: 'Lab',
+      hi: 'You are a scientist! Let\'s do some experiments.',
+      acts: [
+        { id: 'potion', type: 'care', title: 'Do an experiment', icon: '🧪', patient: P('👩‍🔬', '👨‍🔬'), bg: '⚗️ 🧪',
+          steps: [['Put on your safety goggles.', '🥽'], ['Pour the liquid into the tube.', '🧪'], ['Add one magic drop.', '💧'], ['Look through the microscope.', '🔬']],
+          thanks: 'It\'s fizzing! The experiment worked!' },
+        { id: 'float', type: 'check', title: 'Float or sink?', icon: '🛁', rounds: 5,
+          gen() {
+            const [name, em, floats] = pick([['a rubber duck', '🦆', true], ['a stone', '🪨', false], ['a leaf', '🍃', true], ['a key', '🔑', false], ['a ball', '⚽', true], ['a coin', '🪙', false], ['a boat', '⛵', true], ['a spoon', '🥄', false], ['an apple', '🍎', true], ['a hammer', '🔨', false]]);
+            const claimFloat = Math.random() < 0.5, ok = claimFloat === floats, claim = claimFloat ? 'float' : 'sink';
+            return { ok, board: `<div><div class="pic">${em}</div><div class="slate">It will ${claim.toUpperCase()}</div><div class="counters">🌊 🌊 🌊</div></div>`,
+              say: `A scientist says ${name} will ${claim}. Are they right?`, explain: `${name[0].toUpperCase() + name.slice(1)} ${floats ? 'floats' : 'sinks'}!` };
+          } },
+      ] },
+    { id: 'lifeguard', name: 'Lifeguard', icon: '🛟', person: P('🏊‍♀️', '🏊‍♂️'), jc: '#29b6f6', place: 'Beach',
+      hi: 'You are the lifeguard! You keep everyone safe at the beach.',
+      acts: [
+        { id: 'safe', type: 'care', title: 'Beach safety', icon: '🏖️', bg: '🌊 🏖️ 🌊',
+          steps: [['Put up the safety flags.', '🚩'], ['Look out to sea with your binoculars.', '🔭'], ['Blow your whistle.', '📣'], ['Put on sun cream.', '🧴']],
+          thanks: 'Thanks lifeguard, the beach is safe!' },
+        { id: 'rescue', type: 'tap', title: 'Rescue the swimmers', icon: '🛟', target: '🙋', hit: '🛟', count: 8, ground: '🌊 🌊 🌊 🌊',
+          say: 'Swimmers need help! Tap them to throw a ring!' },
+      ] },
   ];
   const JOB = (id) => JOBS.find((j) => j.id === id);
 
@@ -520,6 +631,32 @@
           <line x1="36" y1="100" x2="18" y2="108" stroke="${s.colour}" stroke-width="7" stroke-linecap="round"/>
           <line x1="164" y1="100" x2="182" y2="108" stroke="${s.colour}" stroke-width="7" stroke-linecap="round"/>
           ${bling}</g></svg>`;
+      },
+    },
+    hair: {
+      intro: 'A customer wants a new hairstyle! Pick the style, the colour and something pretty.',
+      done: 'Wow! I love my new hair!',
+      groups: [
+        { key: 'style', name: 'Style', opts: [['short', '✂️'], ['long', '👱‍♀️'], ['curly', '🌀'], ['spiky', '⚡'], ['bunches', '🎀'], ['bald', '🥚']] },
+        { key: 'colour', name: 'Colour', swatch: true, opts: [['#3b2414'], ['#f2c94c'], ['#111111'], ['#d2691e'], ['#ff6fb5'], ['#3a86ff'], ['#9b5de5'], ['#2ec4b6']] },
+        { key: 'extra', name: 'Finishing touch', opts: [['none', '🚫'], ['🎀', '🎀'], ['👑', '👑'], ['🌸', '🌸'], ['⭐', '⭐'], ['🦋', '🦋']] },
+      ],
+      init: () => ({ style: 'short', colour: '#3b2414', extra: 'none', skin: pick(SKINS) }),
+      draw(s) {
+        const c = s.colour; let back = '', front = '';
+        if (s.style === 'short') front = `<path d="M24,96 C20,30 180,30 176,96 C150,60 60,50 24,96Z" fill="${c}"/>`;
+        if (s.style === 'long') { back = `<path d="M26,90 C10,160 20,210 50,214 L150,214 C180,210 190,160 174,90Z" fill="${c}"/>`; front = `<path d="M24,100 C18,26 182,26 176,100 C160,56 40,56 24,100Z" fill="${c}"/>`; }
+        if (s.style === 'curly') front = [[40, 70], [64, 46], [100, 36], [136, 46], [160, 70], [30, 100], [170, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="26" fill="${c}"/>`).join('');
+        if (s.style === 'spiky') front = `<polygon points="24,100 30,40 52,70 66,20 86,62 100,12 114,62 134,20 148,70 170,40 176,100 140,66 60,66" fill="${c}"/>`;
+        if (s.style === 'bunches') { back = `<circle cx="18" cy="80" r="30" fill="${c}"/><circle cx="182" cy="80" r="30" fill="${c}"/>`; front = `<path d="M24,96 C20,30 180,30 176,96 C150,60 60,50 24,96Z" fill="${c}"/>`; }
+        const extra = s.extra === 'none' ? '' : `<text x="100" y="${s.style === 'bald' ? 40 : 30}" font-size="40" text-anchor="middle">${s.extra}</text>`;
+        return `<svg viewBox="0 0 200 230" role="img" aria-label="Customer's hairstyle"><g class="sway">${back}
+          <ellipse cx="100" cy="120" rx="78" ry="86" fill="${s.skin}"/>
+          <circle cx="22" cy="118" r="14" fill="${s.skin}"/><circle cx="178" cy="118" r="14" fill="${s.skin}"/>
+          ${front}
+          <circle cx="70" cy="110" r="8" fill="#2b2250"/><circle cx="130" cy="110" r="8" fill="#2b2250"/>
+          <circle cx="58" cy="140" r="10" fill="#ff8fab" opacity=".5"/><circle cx="142" cy="140" r="10" fill="#ff8fab" opacity=".5"/>
+          <path d="M78,158 Q100,178 122,158" fill="none" stroke="#2b2250" stroke-width="6" stroke-linecap="round"/>${extra}</g></svg>`;
       },
     },
     pizza: {
