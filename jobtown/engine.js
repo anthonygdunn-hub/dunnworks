@@ -40,22 +40,58 @@
   if ('speechSynthesis' in window) { chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice; }
   let lastSaid = '';
   const SAYNAME = C.sayName || KID;
-  function speak(text, opt) {
-    lastSaid = text;
-    const box = $('.say .txt'); if (box && !(opt && opt.quiet)) box.textContent = text;
-    if (S.muted || !('speechSynthesis' in window)) return;
+  /* Natural voice: each sentence is turned into a recording by the jt-tts function (Google voices),
+   * remembered on the iPad, and played through the Web Audio context. Robot voice is the fallback. */
+  const TTS_URL = 'https://acdpgarasgfhvupzsbxf.supabase.co/functions/v1/jt-tts';
+  const TTS_KEY = 'sb_publishable_OWTVpDyadL1lITnCp4gfAQ_EZxVHldY';
+  let ttsUrls = {}; try { ttsUrls = JSON.parse(localStorage.getItem('jobtown-tts-urls')) || {}; } catch (e) {}
+  const ttsBuffers = new Map(); let ttsSource = null, ttsSeq = 0, ttsDown = 0;
+  const saveUrls = () => { try { const k = Object.keys(ttsUrls); if (k.length > 1500) k.slice(0, k.length - 1500).forEach((x) => delete ttsUrls[x]); localStorage.setItem('jobtown-tts-urls', JSON.stringify(ttsUrls)); } catch (e) {} };
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  async function ttsBuffer(spoken) {
+    const id = (C.voice === 'male' ? 'm' : 'f') + (C.easy ? 's' : '') + '|' + spoken;
+    if (ttsBuffers.has(id)) return ttsBuffers.get(id);
+    let url = ttsUrls[id];
+    if (!url) {
+      if (Date.now() < ttsDown || !navigator.onLine) throw new Error('offline');
+      const r = await withTimeout(fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: TTS_KEY, Authorization: 'Bearer ' + TTS_KEY }, body: JSON.stringify({ text: spoken, voice: C.voice === 'male' ? 'male' : 'female', slow: !!C.easy }) }), 6000);
+      if (!r.ok) { if (r.status === 503 || r.status === 502) ttsDown = Date.now() + 120000; throw new Error('tts ' + r.status); }
+      url = (await r.json()).url; ttsUrls[id] = url; saveUrls();
+    }
+    const bytes = await withTimeout(fetch(url).then((x) => { if (!x.ok) throw new Error('audio'); return x.arrayBuffer(); }), 6000);
+    const buf = await new Promise((res, rej) => ac.decodeAudioData(bytes, res, rej));
+    ttsBuffers.set(id, buf); if (ttsBuffers.size > 80) ttsBuffers.delete(ttsBuffers.keys().next().value);
+    return buf;
+  }
+  function robot(spoken, opt) {
+    if (!('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
-      const spoken = text.split(KID).join(SAYNAME).replace(/£(\d+)/g, (m, n) => n + (n === '1' ? ' pound' : ' pounds'));
       const u = new SpeechSynthesisUtterance(spoken);
       if (voice) u.voice = voice;
-      u.lang = 'en-GB'; u.rate = (opt && opt.rate) || (C.easy ? 0.88 : 0.95); u.pitch = (opt && opt.pitch) || (C.voice === 'male' ? 1.0 : 1.12);
+      u.lang = 'en-GB'; u.rate = (opt && opt.rate) || (C.easy ? 0.88 : 0.95); u.pitch = (opt && opt.pitch) || 1.0;
       const spk = $('.say .spk');
       if (spk) { spk.classList.add('talking'); u.onend = u.onerror = () => spk.classList.remove('talking'); }
       speechSynthesis.speak(u);
     } catch (e) {}
   }
-  const hush = () => { try { speechSynthesis.cancel(); } catch (e) {} };
+  function stopTts() { ttsSeq++; if (ttsSource) { try { ttsSource.stop(); } catch (e) {} ttsSource = null; } }
+  function speak(text, opt) {
+    lastSaid = text;
+    const box = $('.say .txt'); if (box && !(opt && opt.quiet)) box.textContent = text;
+    if (S.muted) return;
+    const spoken = text.split(KID).join(SAYNAME).replace(/£(\d+)/g, (m, n) => n + (n === '1' ? ' pound' : ' pounds'));
+    stopTts(); try { speechSynthesis.cancel(); } catch (e) {}
+    if (!ac || ac.state !== 'running') return robot(spoken, opt);
+    const my = ttsSeq;
+    ttsBuffer(spoken).then((buf) => {
+      if (my !== ttsSeq) return;
+      const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(); ttsSource = src;
+      const spk = $('.say .spk'); if (spk) spk.classList.add('talking');
+      src.onended = () => { if (ttsSource === src) ttsSource = null; const s2 = $('.say .spk'); if (s2) s2.classList.remove('talking'); };
+    }).catch(() => { if (my === ttsSeq) robot(spoken, opt); });
+  }
+  const hush = () => { stopTts(); try { speechSynthesis.cancel(); } catch (e) {} };
 
   /* ---------- sound effects (made on the fly, no files) ---------- */
   let ac = null;

@@ -1,8 +1,8 @@
 /* Kayden's Job Town offline worker: keeps the app on the iPad so it opens with no Wi-Fi.
  * Bump VERSION whenever /jobtown/ or this folder changes. */
-const VERSION = 'jt-kayden-v8';
+const VERSION = 'jt-kayden-v9';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
-  '/jobtown/styles.css?v=8', '/jobtown/engine.js?v=8', '/jobtown/pretend.js?v=8', '/jobtown/extras.js?v=8', '/jobtown/jobs2.js?v=8'];
+  '/jobtown/styles.css?v=9', '/jobtown/engine.js?v=9', '/jobtown/pretend.js?v=9', '/jobtown/extras.js?v=9', '/jobtown/jobs2.js?v=9'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -15,6 +15,11 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   const ours = url.origin === location.origin && (url.pathname.startsWith('/kayden/') || url.pathname.startsWith('/jobtown/'));
+  const voice = url.hostname.endsWith('.supabase.co') && url.pathname.includes('/storage/v1/object/public/jt-tts/');
+  if (voice) { // natural-voice recordings never change: keep them for offline
+    e.respondWith(caches.open('jt-voices').then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
   if (!font && !ours) return;
   // network first so updates arrive, cache as the fallback for offline
   e.respondWith(fetch(e.request).then((res) => {
