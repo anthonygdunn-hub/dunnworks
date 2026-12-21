@@ -493,3 +493,66 @@ input[type=date], input[type=time] { min-width: 0; max-width: 100%; display: blo
 .vis-note { margin: 2px 0 0; }
 .lock { font-size: 12px; }
 #noticeAdd .vis { margin: 10px 0 0; }
+
+/* ---------------------------------------------------------------- Scores (scores.js) */
+.sc .card { animation: scUp .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes scUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.sc-badge { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 800 9.5px/1 Inter, sans-serif; letter-spacing: .02em; flex: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.25), 0 2px 6px rgba(0,0,0,.12); }
+.card-h h2 .sc-badge { width: 28px; height: 28px; vertical-align: middle; margin-right: 6px; }
+.sc-row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); animation: scUp .4s ease both; animation-delay: calc(var(--i, 0) * 40ms); }
+.card-h + .sc-row, .sc-sub + .sc-row { border-top: 0; }
+.sc-st { text-align: center; font-weight: 700; font-size: 13px; color: var(--soft); display: grid; gap: 2px; }
+.sc-st small { font-size: 10.5px; font-weight: 600; color: var(--faint); }
+.sc-teams { display: grid; gap: 7px; min-width: 0; }
+.sc-t { display: flex; align-items: center; gap: 9px; font-weight: 500; min-width: 0; }
+.sc-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-t .sc-badge { width: 24px; height: 24px; font-size: 8px; }
+.sc-t.w { font-weight: 800; }
+.sc-t.fav span { color: var(--teal-ink); }
+.sc-score { display: grid; gap: 7px; text-align: right; font: 800 17px/24px 'Bricolage Grotesque', Inter, sans-serif; min-width: 22px; }
+.sc-row.is-live .sc-score { color: var(--red); }
+.sc-row.goal { animation: scGoal 2.4s ease; }
+@keyframes scGoal { 0%, 60% { background: var(--gold-wash); } 100% { background: transparent; } }
+.sc-row.goal .sc-score b { animation: scPop .6s cubic-bezier(.3,1.6,.5,1) 2; display: inline-block; }
+@keyframes scPop { 50% { transform: scale(1.5); } }
+.sc-live { color: var(--red); display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.sc-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: scPulse 1.3s infinite; }
+@keyframes scPulse { 0% { box-shadow: 0 0 0 0 rgba(210,60,60,.6); } 100% { box-shadow: 0 0 0 9px rgba(210,60,60,0); } }
+.sc-ft { color: var(--faint); }
+.sc-sub { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 12px 0 2px; }
+.sc-sub:first-of-type { margin-top: 0; }
+.sc-form { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-size: 10px; color: #fff; letter-spacing: 0; }
+.sc-form.W { background: var(--green); } .sc-form.D { background: var(--faint); } .sc-form.L { background: var(--red); }
+.sc-x { border: 0; background: transparent; color: var(--faint); font-size: 16px; padding: 4px 8px; }
+.sc-add { width: 100%; border: 1.5px dashed var(--line); background: transparent; border-radius: var(--radius); padding: 14px; font-weight: 700; color: var(--teal-ink); margin-bottom: 14px; }
+.sc-muted { color: var(--faint); font-size: 14px; }
+.sc-note p { color: var(--soft); margin: 6px 0 10px; } .sc-note.bad b { color: var(--red); }
+.sc-empty { text-align: center; color: var(--soft); } .sc-empty p { margin: 0 0 10px; }
+.sc-strip, .sc-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 14px; padding: 2px 16px; scroll-snap-type: x proximity; }
+.sc-strip::-webkit-scrollbar, .sc-chips::-webkit-scrollbar { display: none; }
+.sc-strip button { flex: none; width: 54px; border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 8px 0; display: grid; gap: 2px; color: var(--soft); scroll-snap-align: center; transition: transform .2s, background .2s; }
+.sc-strip button b { font: 800 18px 'Bricolage Grotesque', Inter, sans-serif; color: var(--ink); }
+.sc-strip button small { font-size: 11px; font-weight: 600; }
+.sc-strip button[aria-pressed="true"], .sc-chips button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; transform: translateY(-2px); }
+.sc-strip button[aria-pressed="true"] b { color: #fff; }
+.sc-chips button { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-weight: 600; color: var(--soft); white-space: nowrap; transition: transform .2s, background .2s; }
+.sc-table { padding: 8px 10px; overflow-x: auto; }
+.sc-table .card-h { padding: 6px 4px 0; }
+.sc-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sc-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); font-weight: 700; padding: 6px 4px; text-align: center; }
+.sc-table td { padding: 7px 4px; text-align: center; border-top: 1px solid var(--line); }
+.sc-table .l { text-align: left; }
+.sc-table tbody tr { animation: scUp .35s ease both; animation-delay: calc(var(--i, 0) * 18ms); }
+.sc-table tr.fav td { background: var(--teal-wash); font-weight: 700; }
+.sc-tt { display: flex; align-items: center; gap: 8px; } .sc-tt .sc-badge { width: 22px; height: 22px; font-size: 7.5px; }
+.sc-load { display: flex; justify-content: center; gap: 6px; padding: 18px; }
+.sc-load span { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); animation: scDot 1s infinite ease-in-out; }
+.sc-load span:nth-child(2) { animation-delay: .15s; } .sc-load span:nth-child(3) { animation-delay: .3s; }
+@keyframes scDot { 0%, 100% { transform: scale(.5); opacity: .4; } 50% { transform: scale(1); opacity: 1; } }
+.sc-lbl { display: grid; gap: 6px; font-weight: 600; margin: 10px 0 12px; }
+.sc-lbl select { padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.sc-pick { display: grid; gap: 6px; max-height: 55vh; overflow-y: auto; }
+.sc-pt { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 9px 12px; text-align: left; color: var(--ink); font-weight: 500; }
+.sc-pt span { flex: 1; } .sc-pt em { font-style: normal; color: var(--teal-ink); font-weight: 800; } .sc-pt.on { border-color: var(--teal); }
+@media (min-width: 900px) { .sc .sc-team, .sc .sc-comp { break-inside: avoid; } }
+@media (prefers-reduced-motion: reduce) { .sc *, .sc .card { animation: none !important; transition: none !important; } }

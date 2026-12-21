@@ -1264,13 +1264,14 @@
     ['reminders', '🔔', 'Car & renewals', () => { const r = S.d.reminders[0]; return r ? r.title + ' ' + fmtD(parse(r.due_on)) : 'MOT, insurance, tax'; }],
     ['birthdays', '🎂', 'Birthdays', () => { const b = S.d.birthdays.map((x) => ({ x, n: nextBirthday(x) })).sort((a, c) => a.n.days - c.n.days)[0]; return b ? b.x.name + ' ' + inDays(b.n.days) : 'Add the family'; }],
     ['countdowns', '⏳', 'Countdowns', () => { const c = S.d.countdowns.filter((x) => x.on_date >= todayS())[0]; return c ? daysBetween(todayD(), parse(c.on_date)) + ' days to ' + c.title : 'Holidays, trips'; }],
+    ['scores', '⚽', 'Scores', () => (window.SCORES ? window.SCORES.tile() : 'Fixtures, results, tables')],
     ['contacts', '📞', 'Contacts', () => S.d.contacts.length + ' saved'],
     ['jobtown', '🏙️', 'Job Town', () => 'Shyla and Stanley\'s iPads'],
     ['settings', '⚙️', 'Settings', () => 'People, logins, Google']
   ];
   function vHome() {
-    if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}More</button>` + ({ nudges: vNudges, shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
-    return header('More') + `<div class="tiles">${HOME.filter(([k]) => !viewerLimited() || ['nudges', 'notices', 'settings'].includes(k)).map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
+    if (S.sub) return `<button class="back" data-home="">${ICON.left.replace('<svg', '<svg width="20" height="20"')}More</button>` + ({ nudges: vNudges, shifts: vShifts, notices: vNotices, school: vSchool, bins: vBins, reminders: vReminders, birthdays: vBirthdays, countdowns: vCountdowns, scores: () => (window.SCORES ? window.SCORES.view() : ''), contacts: vContacts, settings: vSettings }[S.sub] || (() => ''))();
+    return header('More') + `<div class="tiles">${HOME.filter(([k]) => !viewerLimited() || ['nudges', 'notices', 'scores', 'settings'].includes(k)).map(([k, em, l, sub]) => `<button class="tile" data-home="${k}"><span class="em">${em}</span><span><b>${l}</b><small>${esc(sub())}</small></span></button>`).join('')}</div>`;
   }
   function listCard(title, addAttr, items, emptyMsg) {
     return `<div class="card-h"><h1>${title}</h1><button class="btn sm" ${addAttr}>＋ Add</button></div><div class="card">${items.length ? items.join('') : `<div class="empty">${emptyMsg}</div>`}</div>`;
