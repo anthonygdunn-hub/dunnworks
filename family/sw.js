@@ -2,7 +2,7 @@
  * The app's own files are fetched fresh whenever there's signal (so updates show straight away)
  * and only fall back to the saved copy when offline. Family data always comes live from Supabase
  * and is never cached here. Bump VERSION on every release. */
-const VERSION = 'fam-v43';
+const VERSION = 'fam-v44';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'money.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/apple-touch-icon-v2.png'];
 self.addEventListener('install', (e) => {
@@ -25,9 +25,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin || !url.pathname.startsWith('/family/')) return;
   // network first, saved copy when offline
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request.mode === 'navigate' ? 'index.html' : e.request, copy)); }
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request.mode === 'navigate' && /\/family\/(index\.html)?$/.test(url.pathname) ? 'index.html' : e.request, copy)); }
     return res;
-  }).catch(() => caches.match(e.request.mode === 'navigate' ? 'index.html' : e.request)));
+  }).catch(() => caches.match(e.request).then((hit) => hit || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined))));
 });
 
 // Money phone alerts (fam-money edge function)

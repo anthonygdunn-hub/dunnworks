@@ -1,0 +1,7 @@
+-- Job Town (dunnworks.io/shyla, /stanley) — Dunn Hub link, activity log, weekly email, two-iPad play.
+-- Project acdpgarasgfhvupzsbxf. Applied 21 Dec 2026 (migration jobtown_sync).
+-- iPads have no login: they swap a 6-digit code made in Dunn Hub (jt_pair) for a device token via the
+-- jt-sync edge function, which then writes jt_log / jt_usage / fam_stars and runs the play-together rooms.
+-- Weekly email: cron job jt-weekly-email, Sundays 18:17 UTC, posts {"action":"weekly"} with the fam_private cron key.
+-- Tables: jt_devices, jt_pair, jt_log, jt_usage (members can read; pair/unlink/delete), jt_rooms, jt_msgs (service role only).
+-- See migration jobtown_sync for the full DDL and policies.

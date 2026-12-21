@@ -414,3 +414,107 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .easy .fl{font-size:24px}
 .easy .chip{font-size:18px;min-width:110px}.easy .chip span{font-size:46px}
 .easy .hero p{font-size:22px}
+
+/* ===== Extras ===== */
+.hometop,.jobtop{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:0 0 16px}
+.jobtop{justify-content:flex-start}
+.htb{background:#fff;border-radius:99px;padding:10px 18px;font-weight:800;font-size:19px;box-shadow:var(--shadow);transition:transform .12s}
+.htb:active{transform:scale(.94) translateY(3px)}
+.wordchoice{font-size:clamp(34px,6vw,52px) !important;font-weight:800;aspect-ratio:auto;min-height:120px}
+.toastjt{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);z-index:90;background:#2b2250;color:#fff;font-weight:800;font-size:20px;padding:14px 22px;border-radius:20px;max-width:90vw;text-align:center;animation:popin .4s cubic-bezier(.3,1.6,.5,1)}
+.shiftpill,.roompill{position:fixed;top:calc(78px + var(--safe-t));right:12px;z-index:55;background:var(--jc,var(--a));color:#fff;font-weight:800;font-size:17px;padding:8px 14px;border-radius:99px;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.roompill{top:auto;bottom:calc(16px + var(--safe-b));right:12px;background:#2b2250}
+.callout .caller{font-size:90px}
+.ring{animation:wiggle .35s infinite}
+
+/* parent lock */
+.holdbtn{position:relative;overflow:hidden;width:100%;padding:18px;border-radius:99px;background:#eee8fb;font-size:22px;font-weight:800;touch-action:none}
+.holdbtn b{position:relative}
+.holdbtn .fill{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--a),var(--b));transition:width .2s}
+.holdbtn.holding .fill{width:100%;transition:width 3s linear}
+.holdbtn.holding b{color:#fff}
+
+/* closed screen */
+.closed{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:linear-gradient(160deg,#2b2250,#4a3a8a);color:#fff;text-align:center;padding:20px;animation:fade .5s}
+.closedin h2{font-size:clamp(32px,6vw,52px);margin:10px 0}
+.closedin p{font-size:22px;opacity:.85}
+.cicon{font-size:110px;animation:bob 2.4s infinite}
+.closedsign{display:inline-block;margin:16px 0;background:#e53935;font-family:"Arial Black",sans-serif;font-size:48px;padding:8px 30px;border-radius:14px;transform:rotate(-4deg);box-shadow:0 0 0 6px #fff}
+
+/* badge */
+.badgewrap{display:flex;flex-direction:column;align-items:center}
+.lanyard{width:40px;height:70px;background:repeating-linear-gradient(45deg,var(--jc),var(--jc) 8px,#fff 8px,#fff 12px);border-radius:0 0 8px 8px}
+.badge{width:min(80vw,340px);background:#fff;border-radius:22px;box-shadow:0 14px 40px rgba(0,0,0,.2);overflow:hidden;text-align:center;padding-bottom:16px;animation:swing 3s ease-in-out infinite;transform-origin:top center}
+@keyframes swing{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+.bhead{color:#fff;font-weight:800;font-size:20px;padding:12px}
+.bphoto{width:68%;aspect-ratio:1;margin:16px auto 10px;border-radius:18px;overflow:hidden;background:#eee;display:grid;place-items:center}
+.bphoto img,.bphoto video{width:100%;height:100%;object-fit:cover}
+.bphoto video{transform:scaleX(-1)}
+.bnocam{font-size:100px}
+.bname{font-size:30px;font-weight:800;line-height:1.1}
+.bjob{color:var(--soft);font-size:20px;font-weight:700}
+.bbar{font-family:monospace;letter-spacing:2px;font-size:22px;margin-top:8px}
+
+/* waiting room */
+.wroom{display:flex;gap:30px;flex-wrap:wrap;justify-content:center;align-items:center}
+.nowboard{background:#111;color:#ff3b3b;border-radius:24px;padding:16px 30px;text-align:center;font-family:"Courier New",monospace;box-shadow:0 0 0 8px #444}
+.nowboard small,.nowboard span{display:block;color:#ffb3b3;font-size:20px;font-weight:700}
+.nowboard b{display:block;font-size:clamp(90px,18vw,160px);line-height:1;text-shadow:0 0 18px #ff3b3b}
+.nowboard b.pop{animation:popin .5s cubic-bezier(.3,1.6,.5,1)}
+.tmachine{display:flex;flex-direction:column;align-items:center;gap:12px;background:#ffd23f;border-radius:30px;padding:20px;box-shadow:var(--shadow);min-width:240px}
+.tslot{min-height:150px;display:grid;place-items:center}
+.ticket{background:#fff;border:3px dashed #c9c2e0;border-radius:12px;padding:10px 26px;text-align:center;font-size:30px;animation:print 1s ease-out both}
+.ticket b{display:block;font-size:64px;line-height:1}
+.ticket small{font-size:15px;color:var(--soft)}
+
+/* phone */
+.phone{width:min(86vw,330px);background:#111;border-radius:44px;padding:18px;box-shadow:0 0 0 4px #333,0 20px 50px rgba(0,0,0,.5)}
+.pscreen{background:linear-gradient(160deg,#334,#112);border-radius:30px;min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;color:#fff;text-align:center}
+.ptime{font-size:48px;font-weight:300}
+.pmsg{font-size:18px;opacity:.85}
+.caller{font-size:80px;line-height:1}
+.cname2{font-size:26px;font-weight:800}
+.pline{font-size:19px;font-weight:700;line-height:1.25}
+.ansrow{display:flex;gap:40px;margin-top:8px}
+.ansrow button,.hang{width:70px;height:70px;border-radius:50%;font-size:30px}
+.yes{background:#2ecc71}.no{background:#e74c3c;color:#fff}
+.hang{width:auto;padding:0 22px;height:52px;border-radius:99px;font-size:18px;font-weight:800}
+.dialnum{font-size:44px;font-weight:300;letter-spacing:2px;min-height:56px}
+.svc{display:flex;flex-direction:column;gap:8px;width:100%}.svc button{background:#fff;color:#111;border-radius:14px;padding:10px;font-size:20px;font-weight:800}
+.pad12{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 6px}
+.pad12 button{aspect-ratio:1.4;border-radius:22px;background:#333;color:#fff;font-size:28px;font-weight:600}
+.pad12 button:active{background:#555}
+.pacts{display:flex;justify-content:center;gap:20px;align-items:center}
+.pcall{width:74px;height:74px;border-radius:50%;background:#2ecc71;font-size:32px}
+.pdel{color:#fff;font-size:30px}
+
+/* Christmas */
+.full.xmasbox{background:radial-gradient(#1f4e3d,#0b2018)}
+.snow,.homesnow{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(4px 4px at 10% 20%,#fff,transparent),radial-gradient(3px 3px at 30% 60%,#fff,transparent),radial-gradient(5px 5px at 60% 30%,#fff,transparent),radial-gradient(3px 3px at 80% 70%,#fff,transparent),radial-gradient(4px 4px at 45% 85%,#fff,transparent);background-size:300px 300px;animation:snowfall 8s linear infinite}
+.homesnow{position:fixed;z-index:0;opacity:.6;filter:drop-shadow(0 0 1px #9bb)}
+@keyframes snowfall{from{background-position:0 -300px}to{background-position:40px 300px}}
+.xc{position:relative;text-align:center;color:#fff}
+.xbig{font-size:clamp(120px,30vw,240px);font-weight:900;color:#ffd23f;line-height:1;text-shadow:0 0 30px rgba(255,210,63,.5)}
+.xlbl{font-size:clamp(26px,5vw,44px);font-weight:800}
+
+/* tracing */
+.tracebox{width:100%;max-width:900px}
+.tracebox canvas{width:100%;height:clamp(220px,40vh,380px);border-radius:var(--r);box-shadow:var(--shadow);touch-action:none;display:block;background:#fff}
+
+/* together */
+.together .roomcode{font-size:80px;font-weight:900;letter-spacing:16px;color:var(--a)}
+.joinrow{display:flex;gap:10px;margin-top:14px}
+.hint{font-size:17px !important}
+
+/* print-out props */
+@media print{.print-area.props .pp{break-inside:avoid;page-break-inside:avoid;margin:0 auto 18px;box-shadow:none}.print-area.props .badge{animation:none;box-shadow:0 0 0 2px #ccc}}
+.pq{padding:10px 0;border-top:1px dashed #ccc}
+.pq b{display:block;font-size:18px;margin-bottom:6px}
+.pline2{height:34px;border-bottom:2px solid #999;margin:4px 0}
+.pboxes{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:17px}
+.pdraw{height:200px;border:2px solid #999;border-radius:12px}
+.pstampbox{margin:16px 0 0 auto;width:180px;height:80px;border:3px dashed #d32f2f;color:#d32f2f;border-radius:10px;display:grid;place-items:center;font-weight:800}
+[hidden]{display:none !important}
+.pad12{gap:8px;margin:10px 4px}.pad12 button{aspect-ratio:2;font-size:24px;border-radius:16px}
+.pscreen{min-height:190px}.ptime{font-size:40px}
+@media (max-height:820px){.phone{transform:scale(.88);transform-origin:top center}}

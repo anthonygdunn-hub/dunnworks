@@ -262,8 +262,9 @@
     if (!t) return go('#/job/' + j.id);
     JT.frame({ back: '#/job/' + j.id, title: t.title }, `<div id="tool" class="tool-wrap" style="--jc:${j.jc}"></div>`);
     const el = $('#tool');
-    const fn = { form, eyechart, colourtest, sign, board, whiteboard, heartbeat, thermometer, xray, siren, radio, scales, timer, countdown, scanner, whistle, mirror, microscope }[t.type];
+    const fn = (window.JTPretend && JTPretend.types[t.type]) || { form, eyechart, colourtest, sign, board, whiteboard, heartbeat, thermometer, xray, siren, radio, scales, timer, countdown, scanner, whistle, mirror, microscope }[t.type];
     fn(el, j, t);
+    window.dispatchEvent(new CustomEvent('jt:tool', { detail: { job: j.id, tool: t.id, title: t.title } }));
   }
 
   /* full-screen shell for hold-up screens and gadgets */
@@ -336,6 +337,7 @@
         else { const v = fd.querySelector('textarea').value.trim(); if (v) rec.rows.push([f.k, v]); }
       });
       const list = loadCases(); list.unshift(rec); const ok = saveCases(list);
+      window.dispatchEvent(new CustomEvent('jt:report', { detail: rec }));
       viewer(rec, { fresh: true, ok, again: () => go(location.hash, true) });
     };
   }
@@ -362,7 +364,7 @@
     o.innerHTML = `<div class="rv"><div class="rvpaper">${paperHTML(r)}</div>
       ${opt.fresh && !opt.ok ? '<p class="warn">The case file is full, so this one could not be saved. Delete some old ones.</p>' : ''}
       <div class="winbtns">${opt.again ? '<button class="main" data-a="again">✏️ Do another</button>' : ''}
-        <button data-a="print">🖨️ Print</button><button data-a="share">📤 Share</button><button data-a="cases">📁 Case file</button><button data-a="close">✖ Close</button></div></div>`;
+        ${window.JTExtras ? JTExtras.viewerButtons(r) : ''}<button data-a="print">🖨️ Print</button><button data-a="share">📤 Share</button><button data-a="cases">📁 Case file</button><button data-a="close">✖ Close</button></div></div>`;
     document.body.appendChild(o);
     if (opt.fresh) { sfx.win(); JT.confetti([C.theme.a, C.theme.b, C.theme.c, '#fff']); speak(r.style === 'certificate' ? `Congratulations, ${r.patient}! Here is your certificate.` : `Stamped! Here is your ${r.heading}, ${r.patient}.`); }
     o.querySelector('.winbtns').onclick = async (e) => {
@@ -372,6 +374,7 @@
       if (a === 'again') { o.remove(); opt.again(); }
       if (a === 'cases') { o.remove(); go('#/cases', true); }
       if (a === 'print') printRec(r);
+      if (window.JTExtras && JTExtras.viewerAction(a, r, b)) return;
       if (a === 'share') shareRec(r, b);
     };
   }
@@ -460,7 +463,7 @@
         o.innerHTML = `<div class="winbox"><div style="font-size:70px">🗑️</div><h2>Delete this?</h2><p>${esc(r.heading)} for ${esc(r.patient)}</p><div class="winbtns"><button class="main" id="no">No, keep it</button><button id="yes">Yes, delete</button></div></div>`;
         document.body.appendChild(o); speak(`Delete the ${r.heading} for ${r.patient}?`);
         o.querySelector('#no').onclick = () => o.remove();
-        o.querySelector('#yes').onclick = () => { saveCases(loadCases().filter((x) => x.id !== r.id)); o.remove(); cases(); };
+        o.querySelector('#yes').onclick = () => { const del = () => { saveCases(loadCases().filter((x) => x.id !== r.id)); cases(); }; o.remove(); if (window.JTExtras) JTExtras.lock('Delete this report?', del); else del(); };
         return;
       }
       sfx.pop(); viewer(r, {}); speak(`${r.heading} for ${r.patient}.`);
@@ -767,5 +770,5 @@
     speak('Look through the microscope! What can you see?');
   }
 
-  window.JTPretend = { section, wire, open, cases };
+  window.JTPretend = { section, wire, open, cases, kits: KITS, types: {}, form, viewer, pad, full, fbtn, onBar, onLeave, paperHTML, loadCases, saveCases, dateStr, crackle, mirrorStream: null };
 })();

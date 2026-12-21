@@ -92,6 +92,7 @@
   /* ---------- the jobs ---------- */
   const LETTERS = 'EFPTOZLDCHNRUV'.split('');
   const WORDS = [['cat', '🐱'], ['dog', '🐶'], ['sun', '☀️'], ['hat', '🎩'], ['bus', '🚌'], ['pig', '🐷'], ['cup', '☕'], ['bed', '🛏️'], ['fish', '🐟'], ['car', '🚗'], ['frog', '🐸'], ['duck', '🦆'], ['cake', '🎂'], ['star', '⭐'], ['tree', '🌳'], ['moon', '🌙']];
+  const WORDS2 = [['rabbit', '🐰'], ['pencil', '✏️'], ['rocket', '🚀'], ['garden', '🌻'], ['dragon', '🐉'], ['flower', '🌸'], ['castle', '🏰'], ['monkey', '🐒'], ['penguin', '🐧'], ['rainbow', '🌈'], ['present', '🎁'], ['football', '⚽'], ['sandwich', '🥪'], ['elephant', '🐘'], ['teacher', '🧑‍🏫'], ['snowman', '⛄']];
   function misspell(w) {
     const a = w.split('');
     if (Math.random() < 0.5 && a.length > 2) { const i = 1 + rand(a.length - 2); [a[i], a[i + 1]] = [a[i + 1], a[i]]; }
@@ -202,14 +203,14 @@
       acts: [
         { id: 'sums', type: 'check', title: 'Mark the sums', icon: '➕', rounds: 5,
           gen() {
-            const a = 1 + rand(5), b = 1 + rand(5), ok = Math.random() < 0.55;
+            const big = C.level === 2, a = 1 + rand(big ? 12 : 5), b = 1 + rand(big ? 8 : 5), ok = Math.random() < 0.55;
             let res = a + b; if (!ok) res += pick([-1, 1, 2]);
             return { ok, board: `<div><div class="slate">${a} + ${b} = ${res}</div><div class="counters">${'🍎'.repeat(a)} ➕ ${'🍎'.repeat(b)}</div></div>`,
               say: `A child wrote ${a} plus ${b} makes ${res}. Is that right?`, explain: ok ? `Yes, ${a} plus ${b} makes ${a + b}.` : `It should be ${a + b}.` };
           } },
         { id: 'spell', type: 'check', title: 'Mark the spellings', icon: '✏️', rounds: 5,
           gen() {
-            const [w, e] = pick(WORDS), ok = Math.random() < 0.5, shown = ok ? w : misspell(w);
+            const [w, e] = pick(C.level === 2 ? WORDS2 : WORDS), ok = Math.random() < 0.5, shown = ok ? w : misspell(w);
             return { ok, board: `<div><div class="pic">${e}</div><div class="slate">${shown}</div></div>`,
               say: `A child wrote the word for ${w}. Is it spelt right?`, explain: ok ? `Yes, that spells ${w}.` : `${w} is spelt ${w.split('').join(', ')}.` };
           } },
@@ -383,7 +384,7 @@
 
   window.JT = { C, KID, P, speak, hush, sfx, esc, go, pick, rand, shuffle, wait, frame, easyTap, confetti: (c) => confetti(c),
     audio: () => { if (S.muted) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; },
-    leave: null, jobs: () => JOBS };
+    leave: null, jobs: () => JOBS, state: () => S, save: () => save(), WORDS };
 
   /* ---------- screens ---------- */
   function splash() {
@@ -402,21 +403,24 @@
     frame({}, `
       <div class="hello"><h2>Hi ${esc(KID)}! Who do you want to be?</h2>
         <div class="stars">⭐ ${n} sticker${n === 1 ? '' : 's'} · 💖 ${S.helped} helped</div></div>
+      ${window.JTExtras ? JTExtras.homeTop() : ''}
       <div class="grid">${JOBS.map((j, i) => {
-        const all = j.acts.every((a) => S.done[j.id + '.' + a.id]);
+        const all = (j.acts.length > 0 && j.acts.every((a) => S.done[j.id + '.' + a.id]));
         return `<button class="tile" style="--jc:${j.jc};animation-delay:${i * 60}ms" data-j="${j.id}">
           ${all ? '<span class="done">🏆</span>' : ''}<span class="ps">${j.person}</span>
           <span class="em">${j.icon}</span><span class="nm">${j.name}</span><span class="band"></span></button>`;
-      }).join('')}</div>`);
-    app.querySelector('.grid').onclick = (e) => { const t = e.target.closest('.tile'); if (t) easyTap(t, JOB(t.dataset.j).name, () => { sfx.pop(); go('#/job/' + t.dataset.j); }); };
+      }).join('')}${window.JTExtras ? JTExtras.homeTiles() : ''}</div>`);
+    if (window.JTExtras) JTExtras.wireHome();
+    app.querySelector('.grid').onclick = (e) => { const t = e.target.closest('.tile'); if (t && t.dataset.j) easyTap(t, JOB(t.dataset.j).name, () => { sfx.pop(); go('#/job/' + t.dataset.j); }); };
     speak(`Hi ${KID}! Who do you want to be today?`);
   }
 
   function jobScreen(j) {
     frame({ back: '#/', title: j.name }, `
       <div class="hero" style="--jc:${j.jc}"><div class="who">${j.person}</div><div><h2>${j.icon} ${j.name}</h2><p>${esc(j.hi)}</p></div></div>
+      ${window.JTExtras ? JTExtras.jobTop(j) : ''}
       ${window.JTPretend ? JTPretend.section(j) : ''}
-      <h3 class="sect">🎮 Games</h3>
+      ${j.acts.length ? '<h3 class="sect">🎮 Games</h3>' : ''}
       <div class="acts" id="games">${j.acts.map((a, i) => {
         const got = S.done[j.id + '.' + a.id];
         return `<button class="act" style="--jc:${j.jc};animation-delay:${i * 80}ms" data-a="${a.id}"><span class="em">${a.icon}</span>
@@ -424,6 +428,8 @@
       }).join('')}</div>`);
     $('#games').onclick = (e) => { const t = e.target.closest('.act'); if (t) easyTap(t, j.acts.find((x) => x.id === t.dataset.a).title, () => { sfx.pop(); go(`#/play/${j.id}/${t.dataset.a}`); }); };
     if (window.JTPretend) JTPretend.wire(j);
+    if (window.JTExtras) JTExtras.wireJob(j);
+    window.dispatchEvent(new CustomEvent('jt:open', { detail: { job: j.id, name: j.name } }));
     speak(j.hi + ' You can play pretend with someone, or play a game.');
   }
 
@@ -432,20 +438,20 @@
     wireSay();
     const el = $('#stage');
     const finish = (helps = 1) => win(j, a, helps);
-    ({ care: gameCare, check: gameCheck, find: gameFind, tap: gameTap, dress: gameDress, desk: gameDesk, till: gameTill })[a.type](el, j, a, finish);
+    (Object.assign({ care: gameCare, check: gameCheck, find: gameFind, tap: gameTap, dress: gameDress, desk: gameDesk, till: gameTill }, (window.JTExtras && JTExtras.games) || {}))[a.type](el, j, a, finish);
   }
 
   function stickers() {
     frame({ back: '#/', title: 'Sticker book' }, `
       <div class="hello"><h2>${esc(KID)}'s stickers</h2><div class="stars">⭐ ${Object.keys(S.done).length} of ${JOBS.reduce((n, j) => n + j.acts.length, 0)} · 💖 ${S.helped} people helped</div></div>
-      <div class="book">${JOBS.map((j, i) => {
-        const all = j.acts.every((a) => S.done[j.id + '.' + a.id]);
+      <div class="book">${JOBS.filter((j) => j.acts.length).map((j, i) => {
+        const all = (j.acts.length > 0 && j.acts.every((a) => S.done[j.id + '.' + a.id]));
         return `<div class="row" style="--jc:${j.jc};animation-delay:${i * 50}ms"><div class="jn"><span>${j.icon}</span>${j.name}</div>
           ${j.acts.map((a) => `<div class="stk ${S.done[j.id + '.' + a.id] ? 'got' : ''}" title="${esc(a.title)}">${a.icon}</div>`).join('')}
           ${all ? '<span class="trophy">🏆</span>' : ''}</div>`;
       }).join('')}</div>
       <button class="reset press" id="reset">🗑️ Start again</button>`);
-    $('#reset').onclick = confirmReset;
+    $('#reset').onclick = () => (window.JTExtras ? JTExtras.lock('Start again with no stickers?', () => { S.done = {}; S.helped = 0; save(); stickers(); speak('All clean! Time to earn some new stickers.'); }) : confirmReset());
     speak(`Here are all your stickers, ${KID}! Get every sticker in a job to win a gold trophy.`);
   }
 
@@ -478,8 +484,9 @@
   }
   function win(j, a, helps) {
     const k = j.id + '.' + a.id, first = !S.done[k];
-    const before = j.acts.every((x) => S.done[j.id + '.' + x.id]);
+    const before = j.acts.length > 0 && j.acts.every((x) => S.done[j.id + '.' + x.id]);
     S.done[k] = (S.done[k] || 0) + 1; S.helped += helps; save();
+    window.dispatchEvent(new CustomEvent('jt:sticker', { detail: { job: j.id, jobName: j.name, act: a.id, title: a.title, first } }));
     const trophy = !before && j.acts.every((x) => S.done[j.id + '.' + x.id]);
     sfx.win(); confetti([C.theme.a, C.theme.b, C.theme.c, j.jc, '#ffffff']);
     const o = document.createElement('div');
@@ -572,7 +579,7 @@
       const pool = a.items.filter((x) => !used.includes(x)); ans = pick(pool.length ? pool : a.items); used.push(ans);
       const opts = shuffle([ans].concat(others(a.items, ans, 3)));
       $('#wd', el).innerHTML = a.showWord ? `<div class="word">${ans[0]}</div>` : '';
-      $('#ch', el).innerHTML = opts.map((o, k) => `<button class="choice" style="animation-delay:${k * 70}ms" data-l="${esc(o[0])}">${o[1]}</button>`).join('');
+      $('#ch', el).innerHTML = opts.map((o, k) => `<button class="choice${a.textChoices ? ' wordchoice' : ''}" style="animation-delay:${k * 70}ms" data-l="${esc(o[0])}">${o[1]}</button>`).join('');
       speak(a.ask(ans[0])); busy = false;
     };
     next();
@@ -759,19 +766,26 @@
   function gameTill(el, j, a, finish) {
     const rounds = 2; let r = 0;
     const serve = () => {
-      const basket = shuffle(a.shelf).slice(0, 2 + rand(2)); const total = basket.reduce((n, x) => n + x[1], 0);
+      const basket = shuffle(a.shelf).slice(0, C.level === 2 ? 3 : 2 + rand(2)); const total = basket.reduce((n, x) => n + x[1], 0);
       const face = pick(HUMANS); let scanned = 0, sum = 0, paid = 0;
       el.innerHTML = `<div class="till">
         <div class="panel"><h3>${face} Customer's basket</h3><div class="items" id="bk">${basket.map((x, k) => `<button class="item" style="animation-delay:${k * 80}ms" data-k="${k}"><span class="em">${x[0]}</span><span class="pr">£${x[1]}</span></button>`).join('')}</div></div>
         <div class="panel"><h3>🧾 Till</h3><div class="total" id="tt">£0</div><div class="paid" id="pd"></div><div class="coins" id="cn" hidden>
-          <button class="coin silver" data-v="1">£1</button><button class="coin" data-v="2">£2</button><button class="coin note" data-v="5">£5</button></div></div></div>
+          <button class="coin silver" data-v="1">£1</button><button class="coin" data-v="2">£2</button><button class="coin note" data-v="5">£5</button>${C.level === 2 ? '<button class="coin note" data-v="10" style="background:linear-gradient(135deg,#ff8a3d,#d9531e)">£10</button>' : ''}</div></div></div>
         <div class="dots">${Array.from({ length: rounds }, (_, k) => `<span class="dot ${k < r ? 'on' : ''}"></span>`).join('')}</div>`;
       speak(`A customer is here! Tap each thing in the basket to scan it. Beep!`);
       $('#bk', el).onclick = (e) => {
         const b = e.target.closest('.item'); if (!b || b.classList.contains('scanned')) return;
         sfx.beep(); b.classList.add('scanned'); sum += basket[+b.dataset.k][1]; scanned++;
         $('#tt', el).textContent = '£' + sum;
-        if (scanned === basket.length) {
+        if (scanned === basket.length && C.level === 2 && total < 10) {
+          const ch = 10 - total, opts = shuffle([ch, ch + 1, Math.max(1, ch - 1) === ch ? ch + 2 : Math.max(1, ch - 1)]);
+          $('#pd', el).innerHTML = `<div style="font-size:22px;font-weight:800;margin:6px 0">The customer gives you a 💷 £10 note. How much change?</div><div class="pickrow">${opts.map((o) => `<button class="pick" data-c="${o}">🪙 £${o}</button>`).join('')}</div>`;
+          speak(`That's £${total}. The customer gives you a ten pound note. How much change do they get?`);
+          $('#pd', el).onclick = async (e2) => { const b2 = e2.target.closest('.pick'); if (!b2) return;
+            if (+b2.dataset.c === ch) { sfx.coin(); speak(`Yes! £${ch} change. Ka-ching!`); $('#pd', el).onclick = null; await wait(2400); r++; if (r >= rounds) finish(rounds); else serve(); }
+            else { sfx.oops(); b2.classList.add('shake'); speak(`Not quite. Ten take away ${total} is…?`); } };
+        } else if (scanned === basket.length) {
           $('#cn', el).hidden = false;
           speak(`That's £${total}, please! Now take the money. Tap the coins to make £${total}.`);
         } else speak(`Beep! £${sum} so far.`);
@@ -779,7 +793,7 @@
       $('#cn', el).onclick = async (e) => {
         const b = e.target.closest('.coin'); if (!b) return;
         sfx.coin(); paid += +b.dataset.v;
-        $('#pd', el).insertAdjacentHTML('beforeend', `<span>${b.dataset.v === '5' ? '💷' : '🪙'}</span>`);
+        $('#pd', el).insertAdjacentHTML('beforeend', `<span>${+b.dataset.v >= 5 ? '💷' : '🪙'}</span>`);
         $('#tt', el).textContent = `£${paid} of £${total}`;
         if (paid === total) {
           $('#cn', el).hidden = true; speak('Ka-ching! Exactly right. Thank you, have a lovely day!');

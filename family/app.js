@@ -1265,6 +1265,7 @@
     ['birthdays', '🎂', 'Birthdays', () => { const b = S.d.birthdays.map((x) => ({ x, n: nextBirthday(x) })).sort((a, c) => a.n.days - c.n.days)[0]; return b ? b.x.name + ' ' + inDays(b.n.days) : 'Add the family'; }],
     ['countdowns', '⏳', 'Countdowns', () => { const c = S.d.countdowns.filter((x) => x.on_date >= todayS())[0]; return c ? daysBetween(todayD(), parse(c.on_date)) + ' days to ' + c.title : 'Holidays, trips'; }],
     ['contacts', '📞', 'Contacts', () => S.d.contacts.length + ' saved'],
+    ['jobtown', '🏙️', 'Job Town', () => 'Shyla and Stanley\'s iPads'],
     ['settings', '⚙️', 'Settings', () => 'People, logins, Google']
   ];
   function vHome() {
@@ -1438,6 +1439,7 @@
     if (d.tab) { S.tab = d.tab; S.sub = null; lsSet('fam-tab', d.tab); render(); window.scrollTo(0, 0); return; }
     if (d.auth) { S.authView = d.auth; S.authErr = S.authMsg = ''; renderAuth(); return; }
     if (d.me) { S.me = d.me; lsSet('fam-me', d.me); closeSheetIfOpen(); render(); return; }
+    if (d.home === 'jobtown') { location.href = 'jobtown.html'; return; }
     if (d.home !== undefined) { S.tab = 'home'; S.sub = d.home || null; lsSet('fam-tab', 'home'); render(); window.scrollTo(0, 0); if (S.sub === 'settings') refreshGcal(); return; }
     if (d.filter !== undefined) { if (!d.filter) S.filter = []; else S.filter = S.filter.includes(d.filter) ? S.filter.filter((x) => x !== d.filter) : S.filter.concat(d.filter); render(); return; }
     if (d.food) { S.foodSeg = d.food; if (d.food === 'shop') await loadShopHistory(); render(); return; }
