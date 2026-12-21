@@ -29,21 +29,27 @@
   function chooseVoice() {
     if (!('speechSynthesis' in window)) return;
     const vs = speechSynthesis.getVoices();
-    const gb = vs.filter((v) => /en[-_]GB/i.test(v.lang));
-    const nice = ['Serena', 'Kate', 'Martha', 'Stephanie', 'Daniel', 'Arthur'];
-    voice = gb.find((v) => nice.some((n) => v.name.includes(n))) || gb[0] || vs.find((v) => /^en/i.test(v.lang)) || null;
+    const en = vs.filter((v) => /^en/i.test(v.lang));
+    const gb = en.filter((v) => /en[-_]GB/i.test(v.lang));
+    const FEMALE = ['Serena', 'Kate', 'Martha', 'Stephanie', 'Moira', 'Fiona', 'Tessa', 'Karen', 'Samantha', 'Shelley', 'Sandy', 'Flo', 'Female'];
+    const MALE = ['Daniel', 'Arthur', 'Oliver', 'Aaron', 'Gordon', 'Rishi', 'Fred', 'Eddy', 'Reed', 'Rocko', 'Male'];
+    const want = C.voice === 'male' ? MALE : FEMALE;
+    const find = (list) => { for (const n of want) { const v = list.find((x) => x.name.includes(n)); if (v) return v; } return null; };
+    voice = find(gb) || find(en) || gb[0] || en[0] || null;
   }
   if ('speechSynthesis' in window) { chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice; }
   let lastSaid = '';
-  function speak(text) {
+  const SAYNAME = C.sayName || KID;
+  function speak(text, opt) {
     lastSaid = text;
-    const box = $('.say .txt'); if (box) box.textContent = text;
+    const box = $('.say .txt'); if (box && !(opt && opt.quiet)) box.textContent = text;
     if (S.muted || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/£(\d+)/g, (m, n) => n + (n === '1' ? ' pound' : ' pounds')));
+      const spoken = text.split(KID).join(SAYNAME).replace(/£(\d+)/g, (m, n) => n + (n === '1' ? ' pound' : ' pounds'));
+      const u = new SpeechSynthesisUtterance(spoken);
       if (voice) u.voice = voice;
-      u.lang = 'en-GB'; u.rate = 0.95; u.pitch = 1.15;
+      u.lang = 'en-GB'; u.rate = (opt && opt.rate) || (C.easy ? 0.88 : 0.95); u.pitch = (opt && opt.pitch) || (C.voice === 'male' ? 1.0 : 1.12);
       const spk = $('.say .spk');
       if (spk) { spk.classList.add('talking'); u.onend = u.onerror = () => spk.classList.remove('talking'); }
       speechSynthesis.speak(u);
@@ -353,16 +359,31 @@
         <button class="iconbtn ${opts.back ? '' : 'ghost'}" id="back" aria-label="Back">⬅️</button>
         <h1>${esc(opts.title || C.title)}</h1>
         <button class="iconbtn" id="mute" aria-label="Sound">${S.muted ? '🔇' : '🔊'}</button>
+        <button class="iconbtn" id="cases" aria-label="Case file">📁</button>
         <button class="iconbtn" id="book" aria-label="Sticker book">⭐</button>
       </header>
       <main class="view">${inner}</main>`;
     $('#back').onclick = () => { sfx.pop(); go(opts.back); };
     $('#mute').onclick = () => { S.muted = !S.muted; save(); hush(); $('#mute').textContent = S.muted ? '🔇' : '🔊'; if (!S.muted) speak(lastSaid || 'Sound on!'); };
     $('#book').onclick = () => { sfx.pop(); go('#/stickers'); };
+    $('#cases').onclick = () => { sfx.pop(); go('#/cases'); };
     void stickers;
   }
   const sayBar = (jc) => `<div class="say" style="--jc:${jc}"><button class="spk" aria-label="Say it again">🗣️</button><div class="txt"></div></div>`;
   function wireSay() { const b = $('.say .spk'); if (b) b.onclick = () => speak(lastSaid); }
+
+  /* Easy-read: first tap says what a button is, second tap opens it */
+  let armed = null;
+  function easyTap(btn, label, open) {
+    if (!C.easy) return open();
+    if (armed === btn) { armed = null; return open(); }
+    document.querySelectorAll('.armed').forEach((b) => b.classList.remove('armed'));
+    armed = btn; btn.classList.add('armed'); sfx.pop(); speak(label + '. Tap again to start!', { quiet: true });
+  }
+
+  window.JT = { C, KID, P, speak, hush, sfx, esc, go, pick, rand, shuffle, wait, frame, easyTap, confetti: (c) => confetti(c),
+    audio: () => { if (S.muted) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; },
+    leave: null, jobs: () => JOBS };
 
   /* ---------- screens ---------- */
   function splash() {
@@ -387,20 +408,23 @@
           ${all ? '<span class="done">🏆</span>' : ''}<span class="ps">${j.person}</span>
           <span class="em">${j.icon}</span><span class="nm">${j.name}</span><span class="band"></span></button>`;
       }).join('')}</div>`);
-    app.querySelector('.grid').onclick = (e) => { const t = e.target.closest('.tile'); if (t) { sfx.pop(); go('#/job/' + t.dataset.j); } };
+    app.querySelector('.grid').onclick = (e) => { const t = e.target.closest('.tile'); if (t) easyTap(t, JOB(t.dataset.j).name, () => { sfx.pop(); go('#/job/' + t.dataset.j); }); };
     speak(`Hi ${KID}! Who do you want to be today?`);
   }
 
   function jobScreen(j) {
     frame({ back: '#/', title: j.name }, `
       <div class="hero" style="--jc:${j.jc}"><div class="who">${j.person}</div><div><h2>${j.icon} ${j.name}</h2><p>${esc(j.hi)}</p></div></div>
-      <div class="acts">${j.acts.map((a, i) => {
+      ${window.JTPretend ? JTPretend.section(j) : ''}
+      <h3 class="sect">🎮 Games</h3>
+      <div class="acts" id="games">${j.acts.map((a, i) => {
         const got = S.done[j.id + '.' + a.id];
         return `<button class="act" style="--jc:${j.jc};animation-delay:${i * 80}ms" data-a="${a.id}"><span class="em">${a.icon}</span>
           <span><span class="nm">${esc(a.title)}</span><br><span class="st">${got ? '⭐ Sticker got!' : 'Tap to play'}</span></span></button>`;
       }).join('')}</div>`);
-    app.querySelector('.acts').onclick = (e) => { const t = e.target.closest('.act'); if (t) { sfx.pop(); go(`#/play/${j.id}/${t.dataset.a}`); } };
-    speak(j.hi);
+    $('#games').onclick = (e) => { const t = e.target.closest('.act'); if (t) easyTap(t, j.acts.find((x) => x.id === t.dataset.a).title, () => { sfx.pop(); go(`#/play/${j.id}/${t.dataset.a}`); }); };
+    if (window.JTPretend) JTPretend.wire(j);
+    speak(j.hi + ' You can play pretend with someone, or play a game.');
   }
 
   function play(j, a) {
@@ -774,13 +798,16 @@
   let started = false;
   function go(hash, force) { if (location.hash === hash && force) route(); else location.hash = hash; }
   function route() {
-    hush(); document.querySelectorAll('.overlay').forEach((o) => o.remove());
+    hush(); document.querySelectorAll('.overlay,.full').forEach((o) => o.remove()); armed = null;
+    if (window.JT.leave) { try { window.JT.leave(); } catch (e) {} window.JT.leave = null; }
     if (!started) return splash();
     const p = (location.hash || '#/').slice(2).split('/');
     window.scrollTo(0, 0);
     if (p[0] === 'job' && JOB(p[1])) return jobScreen(JOB(p[1]));
     if (p[0] === 'play' && JOB(p[1])) { const j = JOB(p[1]), act = j.acts.find((x) => x.id === p[2]); if (act) return play(j, act); }
     if (p[0] === 'stickers') return stickers();
+    if (p[0] === 'kit' && JOB(p[1]) && window.JTPretend) return JTPretend.open(JOB(p[1]), p[2]);
+    if (p[0] === 'cases' && window.JTPretend) return JTPretend.cases(p[1]);
     return home();
   }
   window.addEventListener('hashchange', route);
