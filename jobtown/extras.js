@@ -454,10 +454,10 @@
       <div class="fld"><span class="fl">⏱️ Daily time limit</span><div class="chips" id="lim">${[0, 15, 30, 45, 60, 90].map((m) => `<button class="chip ${SET.limit === m ? 'on' : ''}" data-v="${m}"><span>${m ? '⏱️' : '♾️'}</span>${m ? m + ' mins' : 'No limit'}</button>`).join('')}</div></div>
       <div class="fld"><span class="fl">📝 School words (one per line or separated by spaces)</span><textarea id="wd" rows="5">${esc(words().join(' '))}</textarea>
         <small style="color:var(--soft)">These go into the Teacher's "School words" game and writing practice. Copy them from the word diary.</small></div>
-      <div class="fld"><span class="fl">🏠 Dunn Hub</span>
+      ${C.noHub ? '' : `<div class="fld"><span class="fl">🏠 Dunn Hub</span>
         <p style="margin:4px 0 8px;color:var(--soft)">${SET.token ? '✅ Linked. Stickers and reports go to Dunn Hub and the weekly email.' : 'Not linked yet. In Dunn Hub, open More → Job Town, tap "Link an iPad" and type the 6-digit code here.'}</p>
         ${SET.token ? `<label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="stars" ${SET.stars ? 'checked' : ''} style="width:28px;height:28px"> Add a star to ${esc(KID)}'s star chart for each new sticker</label><button class="reset" id="unlink" style="margin-left:0">Unlink this iPad</button>`
-          : `<div style="display:flex;gap:10px"><input class="nm" id="pc" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1"><button class="donebtn" id="pair" style="margin:0">Link</button></div><p id="pmsg" style="font-weight:700"></p>`}</div>
+          : `<div style="display:flex;gap:10px"><input class="nm" id="pc" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1"><button class="donebtn" id="pair" style="margin:0">Link</button></div><p id="pmsg" style="font-weight:700"></p>`}</div>`}
       <button class="donebtn" id="savew">💾 Save</button></div></div>`;
     document.body.appendChild(d);
     d.querySelector('.fclose').onclick = () => { d.remove(); go('#/', true); };
@@ -490,7 +490,7 @@
   window.addEventListener('jt:tool', (e) => queue({ kind: 'tool', job: e.detail.job, title: e.detail.title }));
   window.addEventListener('jt:shift', (e) => queue({ kind: 'shift', job: e.detail.job, title: `${e.detail.jobName} shift`, detail: { mins: e.detail.mins, done: e.detail.done } }));
   async function flush() {
-    if (!SET.token || !navigator.onLine) return;
+    if (C.noHub || !SET.token || !navigator.onLine) return;
     const q = ls.get('queue', []); const u = usage();
     if (!q.length && ls.get('usage-sent', '') === u.d + ':' + Math.floor(u.s / 300)) return;
     const r = await api({ action: 'log', token: SET.token, stars: SET.stars, events: q.slice(0, 100), usage: { day: u.d, mins: Math.round(u.s / 60) } });
@@ -555,7 +555,7 @@
   window.JTExtras = {
     lock, games,
     homeTop() {
-      return `<div class="hometop"><button class="htb" id="hTogether">🤝 Play together</button><button class="htb" id="hMake">➕ Make a job</button><button class="htb" id="hGrown">⚙️ Grown-ups</button></div>`;
+      return `<div class="hometop">${C.noHub ? '' : '<button class="htb" id="hTogether">🤝 Play together</button>'}<button class="htb" id="hMake">➕ Make a job</button><button class="htb" id="hGrown">⚙️ Grown-ups</button></div>`;
     },
     homeTiles() { return ''; },
     wireHome() {
