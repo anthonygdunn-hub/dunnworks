@@ -305,15 +305,15 @@
           steps: [['Wash their hair with shampoo.', '🧴'], ['Snip snip with your scissors.', '✂️'], ['Comb it nice and neat.', '🪮'], ['Dry it with the hairdryer.', '💨'], ['Show them in the mirror.', '🪞']],
           thanks: 'I love my new hair! Thank you!' },
       ] },
-    { id: 'postie', name: 'Postie', icon: '📮', person: P('👩', '👨'), jc: '#d32f2f', place: 'Post Office',
-      hi: 'You are the postie! Lots of letters and parcels to deliver.',
+    { id: 'postie', name: P('Postwoman', 'Postman'), icon: '📮', person: P('👩', '👨'), jc: '#d32f2f', place: 'Post Office',
+      hi: P('You are the postwoman! Lots of letters and parcels to deliver.', 'You are the postman! Lots of letters and parcels to deliver.'),
       acts: [
         { id: 'deliver', type: 'find', title: 'Deliver the letters', icon: '✉️',
           items: [['number 1', '1️⃣'], ['number 2', '2️⃣'], ['number 3', '3️⃣'], ['number 4', '4️⃣'], ['number 5', '5️⃣'], ['number 6', '6️⃣'], ['number 7', '7️⃣'], ['number 8', '8️⃣'], ['number 9', '9️⃣']],
           ask: (l) => `This letter is for house ${l}. Which door?` },
         { id: 'parcel', type: 'care', title: 'Deliver a parcel', icon: '📦', bg: '🏠 🏡',
           steps: [['Pick up the parcel.', '📦'], ['Stick on the address label.', '🏷️'], ['Drive the post van.', '🚐'], ['Ring the doorbell. Ding dong!', '🔔']],
-          thanks: 'A parcel for me? Thank you, postie!' },
+          thanks: P('A parcel for me? Thank you, postwoman!', 'A parcel for me? Thank you, postman!') },
       ] },
     { id: 'mechanic', name: 'Mechanic', icon: '🔧', person: P('👩‍🔧', '👨‍🔧'), jc: '#546e7a', place: 'Garage',
       hi: 'You are the mechanic! Let\'s fix some motors.',
@@ -384,7 +384,7 @@
 
   window.JT = { C, KID, P, speak, hush, sfx, esc, go, pick, rand, shuffle, wait, frame, easyTap, confetti: (c) => confetti(c),
     audio: () => { if (S.muted) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; },
-    leave: null, jobs: () => JOBS, state: () => S, save: () => save(), WORDS };
+    leave: null, jobs: () => JOBS, state: () => S, save: () => save(), WORDS, dress: () => DRESS };
 
   /* ---------- screens ---------- */
   function splash() {

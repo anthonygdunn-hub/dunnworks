@@ -77,7 +77,7 @@
     farmer: ['Cows give us milk, and hens give us eggs.', 'Farmers get up very early to look after their animals.', 'A tractor helps farmers plough the fields.'],
     zoo: ['Zookeepers feed the animals and keep their homes clean.', 'Giraffes are the tallest animals in the world.', 'Elephants can drink loads of water with their trunks.'],
     hair: ['Hairdressers cut, wash and style hair.', 'Your hair grows about one centimetre every month.', 'Hair dye can make hair any colour, even blue or pink!'],
-    postie: ['Posties deliver letters and parcels to every house.', 'A stamp shows that you have paid to send a letter.', 'Royal Mail delivers millions of letters every day.'],
+    postie: ['Postal workers deliver letters and parcels to every house.', 'A stamp shows that you have paid to send a letter.', 'Royal Mail delivers millions of letters every day.'],
     mechanic: ['Mechanics fix cars, vans and motorbikes.', 'A car needs oil to help its engine run smoothly.', 'Mechanics lift cars up high so they can work underneath.'],
     scientist: ['Scientists ask questions and do experiments to find answers.', 'Scientists wear goggles to keep their eyes safe.', 'A microscope makes tiny things look big.'],
     lifeguard: ['Lifeguards watch swimmers and keep them safe.', 'At the beach, swim between the red and yellow flags.', 'Lifeguards use a ring or a rescue board to help swimmers.'],
@@ -87,7 +87,7 @@
   /* =================================================================== titles for badges */
   const TITLE = { doctor: 'Dr', vet: 'Dr', dentist: 'Dr', optician: 'Optician', nurse: 'Nurse', police: 'Officer', fire: 'Firefighter', paramedic: 'Paramedic',
     teacher: P('Miss', 'Mr'), chef: 'Chef', shop: 'Shopkeeper', builder: 'Builder', pilot: 'Captain', astronaut: 'Commander', farmer: 'Farmer', zoo: 'Zookeeper',
-    hair: 'Stylist', postie: 'Postie', mechanic: 'Mechanic', scientist: 'Professor', lifeguard: 'Lifeguard', xmas: 'Elf' };
+    hair: 'Stylist', postie: P('Postwoman', 'Postman'), mechanic: 'Mechanic', scientist: 'Professor', lifeguard: 'Lifeguard', xmas: 'Elf' };
 
   /* =================================================================== phone calls */
   const CALLERS = [['Grandma', '👵'], ['Mr Bear', '🐻'], ['Mrs Bunny', '🐰'], ['Captain Fox', '🦊'], ['Princess Poppy', '👸'], ['Professor Owl', '🦉'], ['Mr Frog', '🐸'], ['Lady Penguin', '🐧']];
@@ -676,8 +676,17 @@
   /* =================================================================== hooks used by the engine and pretend */
   JT.jobs().forEach((j) => addSharedTools(j.id));
 
+  function addJob(job, kit, extra = {}) {
+    const jobs = JT.jobs(); if (jobs.some((x) => x.id === job.id)) return;
+    const firstCustom = jobs.findIndex((x) => x.custom);
+    if (firstCustom >= 0) jobs.splice(firstCustom, 0, job); else jobs.push(job);
+    PR.kits[job.id] = kit; if (extra.facts) FACTS[job.id] = extra.facts; if (extra.calls) CALLS[job.id] = extra.calls; if (extra.title) TITLE[job.id] = extra.title;
+    if (extra.waiting) WAITING_JOBS.push(job.id);
+    addSharedTools(job.id);
+  }
+
   window.JTExtras = {
-    lock, games,
+    lock, games, addJob, ringtone, shareCanvas,
     homeTop() {
       return `<div class="hometop">${C.noHub ? '' : '<button class="htb" id="hTogether">🤝 Play together</button>'}<button class="htb" id="hMake">➕ Make a job</button><button class="htb" id="hGrown">⚙️ Grown-ups</button></div>`;
     },

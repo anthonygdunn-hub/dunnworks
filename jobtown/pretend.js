@@ -534,7 +534,7 @@
 
   /* ---------- hold-up: signs ---------- */
   function sign(el, j, t) {
-    const list = SIGNS[t.v]; let i = 0;
+    const list = t.signs || SIGNS[t.v]; let i = 0;
     const d = full(j, 'sign', '<button class="bigsign" id="bs"></button>', fbtn('prev', '⬅️', 'Back') + fbtn('say', '🗣️', 'Say it') + fbtn('next', '➡️', 'Next sign'));
     const show = () => { const [txt, bg, fg, em] = list[i]; const b = d.querySelector('#bs'); b.style.background = bg; b.style.color = fg; b.innerHTML = `<span class="sem">${em}</span><span>${esc(txt)}</span>`; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); speak(txt.replace('—', ',')); };
     show();
@@ -657,7 +657,7 @@
 
   /* ---------- gadget: siren ---------- */
   function siren(el, j, t) {
-    const [c1, c2, em, kind] = SIREN[t.v];
+    const [c1, c2, em, kind] = t.siren || SIREN[t.v];
     const d = full(j, 'siren', `<div class="sirenbg" style="--c1:${c1};--c2:${c2}"></div><div class="sveh">${em}</div>`, fbtn('sound', '🔊', 'Siren on') + fbtn('lights', '💡', 'Lights on/off'));
     let osc = null, lfo = null, gain = null;
     const stop = () => { try { osc.stop(); lfo.stop(); } catch (e) {} osc = lfo = null; };
@@ -683,7 +683,7 @@
     bp.type = 'bandpass'; bp.frequency.value = 1800; g.gain.value = 0.25; src.buffer = buf; src.connect(bp).connect(g).connect(ac.destination); src.start();
   }
   function radio(el, j, t) {
-    const msgs = RADIO[t.v];
+    const msgs = t.msgs || RADIO[t.v];
     const d = full(j, 'dark radiobox', `<div class="walkie"><div class="antenna"></div><div class="wscreen" id="ws">📻 Channel 9</div><div class="led" id="led"></div>
       <button class="talk" id="talk">🎙️<br>Hold to talk</button></div>
       <div class="calls">${msgs.map((m, i) => `<button class="call" data-i="${i}">📞 Incoming call ${i + 1}</button>`).join('')}</div>`);
