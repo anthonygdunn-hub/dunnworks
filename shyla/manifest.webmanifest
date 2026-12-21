@@ -1,0 +1,16 @@
+{
+  "name": "Shyla's Job Town",
+  "short_name": "Shyla's Jobs",
+  "description": "Pretend to be an optician, doctor, nurse, firefighter and more.",
+  "start_url": "/shyla/",
+  "scope": "/shyla/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff0f7",
+  "theme_color": "#ff4f9a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
