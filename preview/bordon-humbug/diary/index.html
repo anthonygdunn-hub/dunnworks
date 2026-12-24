@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Humbug diary</title>
+<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Alegreya+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#5a1230;color:#fbeed5;font:500 17px/1.5 "Alegreya Sans",system-ui,sans-serif}
+h1,h2{font:400 34px/1.05 "Abril Fatface",Georgia,serif;margin:0}h2{font-size:25px}
+header{background:#2b0a1c;padding:18px max(4vw,16px);display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}main{padding:24px max(4vw,16px) 60px;max-width:1240px;margin:auto}
+button,.b{font:800 16px "Alegreya Sans",system-ui,sans-serif;min-height:46px;padding:8px 16px;border:0;border-radius:8px;background:#ff8a6b;color:#240a12;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.q{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}:focus-visible{outline:3px solid #ff8a6b;outline-offset:2px}
+input,select,textarea{display:block;width:100%;font:500 17px "Alegreya Sans",sans-serif;min-height:46px;padding:9px 11px;border:0;border-radius:8px;background:#fbeed5;color:#240a12;margin-top:4px}label{display:block;font-weight:700;margin-top:12px}
+#sum{display:flex;flex-wrap:wrap;gap:8px 28px;margin-bottom:20px}#sum b{font:400 30px "Abril Fatface",serif;margin-right:6px}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}.day{background:#2b0a1c;border-radius:10px;padding:10px;animation:up .5s both}.day h2{font-size:19px;margin-bottom:8px}@keyframes up{from{transform:translateY(24px)}}
+.s{display:block;width:100%;text-align:left;margin-bottom:6px;padding:6px 9px;font-size:15px;line-height:1.25;background:none;color:#efc9c4;box-shadow:inset 0 0 0 1px #8a4560;overflow-wrap:anywhere;transition:transform .15s}.s:hover{transform:scale(1.03)}
+.s.pending{background:#ffd166;color:#240a12;box-shadow:none}.s.confirmed{background:#fbeed5;color:#240a12;box-shadow:none}.s.blocked{background:#8a4560;color:#fff;box-shadow:none}
+dialog{border:0;border-radius:14px;background:#2b0a1c;color:#fbeed5;width:min(560px,94vw);padding:22px;max-height:92vh}dialog::backdrop{background:#12051acc}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14px 0}dt{color:#efc9c4}dd{margin:0;font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}.a{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.e{color:#ffb4a0;font-weight:800}
+.login{max-width:420px;margin:8vh auto}a{color:inherit}
+@media(max-width:900px){#days{grid-template-columns:minmax(0,1fr)}.day{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.day h2{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>Humbug diary</h1><div class="a" style="margin:0"><button class="q" id="rf" hidden>Refresh</button><a class="b q" href="../">Website</a><button class="q" id="out" hidden>Sign out</button></div></header>
+<main><form class="login" id="login" hidden><h2>Sign in</h2><p>Use your Dunnworks console login</p><label>Email<input id="em" type="email" autocomplete="username" value="info@dunnworks.io"></label><label>Password<input id="pw" type="password" autocomplete="current-password"></label><div class="a"><button>Sign in</button></div></form>
+<div id="app" hidden><div id="sum"></div><p>Yellow is waiting for you, cream is confirmed. Tap any slot to open it.</p><div id="days"></div></div><p class="e" id="err" role="alert"></p></main>
+<dialog id="dlg"></dialog>
+<script src="/assets/js/dw-config.js"></script><script src="/assets/js/dw-data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),D=window.DWData,T='hb_bookings',esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SL=['10:00','10:40','11:20','12:00','14:00','14:40','15:20','16:00','16:40','17:20'],DN=['Sat','Sun','Mon','Tue','Wed','Thu','Fri'],K={family:'Family home',care:'Care home',children:'Children’s home',group:'Club or group',blocked:'Blocked'},M=['Mild Grumbling','Proper Mischief','Absolute Menace'];
+let rows=[];const fail=e=>{$('err').textContent=/duplicate|23505/.test(e.message)?'That slot is already taken':/session|401|JWT/.test(e.message)?'Your sign-in has run out. Refresh and sign in again.':'That didn’t save. Check your connection and try again.'};
+const load=()=>D.rest(T+'?select=*&status=neq.cancelled&order=day,slot').then(r=>{rows=r;$('err').textContent='';draw()}).catch(fail);
+const draw=()=>{const b=rows.filter(r=>r.status!=='blocked'),c=b.filter(r=>r.status==='confirmed'),f=b.filter(r=>r.kind==='family');
+$('sum').innerHTML=[[b.length-c.length,'waiting'],[c.length,'confirmed'],['£'+b.reduce((a,r)=>a+(r.price||0),0),'booked value'],['£'+b.filter(r=>r.paid).reduce((a,r)=>a+(r.price||0),0),'paid'],['£'+f.length*10,'for charity']].map(x=>`<span><b>${x[0]}</b>${x[1]}</span>`).join('');
+$('days').innerHTML=DN.map((n,i)=>{const d=18+i;return `<section class="day" style="animation-delay:${i*60}ms"><h2>${n} ${d}</h2>${SL.filter(s=>d<24||s<='15:20').map(s=>{const r=rows.find(r=>r.day==='2027-12-'+d&&r.slot===s);return `<button class="s ${r?r.status:''}" data-d="${d}" data-s="${s}">${s} ${r?esc(r.status==='blocked'?'Blocked':r.organisation||r.name):'Free'}</button>`}).join('')}</section>`}).join('')};
+const send=(q,m,b)=>D.rest(T+q,{method:m,body:b,headers:{Prefer:'return=representation'}}).then(x=>{if(!x.length)throw new Error('none');$('dlg').close();return load()}).catch(e=>{$('dlg').close();fail(e)});
+const open=(d,s)=>{const r=rows.find(r=>r.day==='2027-12-'+d&&r.slot===s),g=$('dlg'),day='2027-12-'+d,t=`${DN[d-18]} ${d} December, ${s}`;
+if(!r){g.innerHTML=`<h2>${t}</h2><form id="add"><label>Name<input id="n" required maxlength="120"></label><label>Type<select id="k">${Object.entries(K).slice(0,4).map(([a,b])=>`<option value="${a}">${b}</option>`).join('')}</select></label><label>Children<select id="c">${[1,2,3,4,5,6,7,8].map(i=>`<option value="${i}">${i} (£${40+Math.max(0,i-3)*10})</option>`).join('')}</select></label><label>Mood<select id="m">${M.map((x,i)=>`<option value="${i}" ${i==1?'selected':''}>${x}</option>`).join('')}</select></label><label>Phone<input id="p" type="tel"></label><label>Email<input id="e" type="email"></label><label>Address<input id="ad"></label><label>Notes<textarea id="o" rows="2"></textarea></label><div class="a"><button>Add booking</button><button type="button" class="q" data-a="block">Block slot</button><button type="button" class="q" data-a="x">Close</button></div></form>`;
+$('add').onsubmit=e=>{e.preventDefault();const fam=$('k').value==='family',c=+$('c').value;send('','POST',{day,slot:s,name:$('n').value.trim(),kind:$('k').value,children:fam?c:null,price:fam?40+Math.max(0,c-3)*10:null,mood:+$('m').value,phone:$('p').value||null,email:$('e').value||null,address:$('ad').value||null,notes:$('o').value||null})}}
+else if(r.status==='blocked')g.innerHTML=`<h2>${t}</h2><p>This slot is blocked, so nobody can book it.</p><div class="a"><button data-a="cancel">Unblock</button><button class="q" data-a="x">Close</button></div>`;
+else{const row=(a,b)=>b?`<dt>${a}</dt><dd>${b}</dd>`:'';g.innerHTML=`<h2>${t}</h2><dl>${row('Status',r.status==='pending'?'Waiting for you':'Confirmed')+row('Reference',esc(r.ref))+row('Name',esc(r.name))+row('Visit',K[r.kind])+row('Organisation',esc(r.organisation))+row('People',esc(r.group_size))+row('Children',r.children)+row('Mood',M[r.mood])+row('Price',r.price?'£'+r.price+(r.paid?', paid':', not paid'):'Quote needed'+(r.paid?', paid':''))+row('Phone',r.phone?`<a href="tel:${esc(r.phone.replace(/[^\d+]/g,''))}">${esc(r.phone)}</a>`:'')+row('Email',r.email?`<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`:'')+row('Address',esc([r.address,r.postcode].filter(Boolean).join(', ')))+row('Notes',esc(r.notes))+row('Photos',r.photos?(r.photos_web?'Yes, and OK for the website':'Yes, for the family only'):'No')}</dl><label>Price in pounds<input id="pr" inputmode="numeric" value="${r.price??''}"></label><label>Your private notes<textarea id="on" rows="2">${esc(r.owner_notes)}</textarea></label><div class="a">${r.status==='pending'?'<button data-a="confirm">Confirm</button>':''}<button class="q" data-a="paid">${r.paid?'Mark unpaid':'Mark paid'}</button><button class="q" data-a="save">Save changes</button><button class="q" data-a="cancel">Cancel booking</button><button class="q" data-a="x">Close</button></div>`}
+g.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(a==='x')return g.close();if(a==='block')return send('','POST',{day,slot:s,status:'blocked',kind:'blocked'});
+if(a==='cancel'&&r.status!=='blocked'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to cancel it';return}
+const p=$('pr')?.value.trim(),x=$('pr')?{owner_notes:$('on').value||null,price:/^\d+$/.test(p)?+p:p?r.price:null}:{};
+send('?id=eq.'+r.id,'PATCH',{...x,...({confirm:{status:'confirmed'},paid:{paid:!r.paid},cancel:{status:'cancelled'},save:{}})[a]})};g.showModal()};
+$('days').onclick=e=>{const b=e.target.closest('.s');if(b)open(+b.dataset.d,b.dataset.s)};
+const show=()=>D.whoami().then(u=>{const ok=u&&u.email===DW.owner;$('login').hidden=!!ok;for(const i of['app','rf','out'])$(i).hidden=!ok;if(ok)return load();if(u)$('err').textContent='That account can’t see the diary'});
+$('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';D.signInWithPassword($('em').value.trim(),$('pw').value).then(()=>{$('pw').value='';return show()}).catch(()=>{$('err').textContent='That email or password isn’t right'})};
+$('rf').onclick=load;$('out').onclick=()=>D.signOut().then(()=>location.reload());show();setInterval(()=>{if(!$('app').hidden&&!$('dlg').open&&!document.hidden)load()},60000);
+}
+</script></body></html>
