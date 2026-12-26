@@ -9,8 +9,8 @@ const SAVE=H?'qz-host':'qz-play';
 const rpc=async(fn,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(API+fn,{method:'POST',signal:c.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(new Error(j?.message||'net'),{api:!!j?.message});return j}finally{clearTimeout(t)}};
 const shuf=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const AV=[...(H?['shyla']:[]),'🦄','🦁','🦖','🐼','🐙','🦊','🐸','🚀','🐰','🐯','🐨','🐲'].slice(0,12);
-const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=4" alt="">':esc(a);
-const brand=(big)=>`<div class="brand ${big?'big':''}"><img src="/quiz/shyla.svg?v=4" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
+const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=5" alt="">':esc(a);
+const brand=(big)=>`<div class="brand ${big?'big':''}"><img src="/quiz/shyla.svg?v=5" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
 const ROUND={card:['Play your cards right','Get it right to win your stake, get it wrong and you lose it'],all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],tune:['Name that tune','Listen to the host\'s iPad'],spot:['Spot the difference','Tap the thing that has changed'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners']};
 const SKY=[['#3b1d5e','#7b3f98','#24103d'],['#ff8a3c','#ffd36b','#a8481b'],['#7cc6e8','#dff3d0','#3e8a45'],['#4fb0ef','#d3f0ff','#e2a94b'],['#5a86c9','#dfeaff','#f4f8ff']];
 const SHAPE=['<path d="M12 1l3.300 7 7.700.900-5.700 5.200 1.600 7.600L12 18l-6.900 3.700 1.600-7.600L1 8.900 8.700 8z"/>','<path d="M12 22C3 15 1 11 1 7.500A5.500 5.500 0 0 1 12 5a5.500 5.500 0 0 1 11 2.500C23 11 21 15 12 22z"/>','<path d="M15 1a11 11 0 1 0 8 15A9 9 0 0 1 15 1z"/>','<path d="M14 1L3 14h7l-2 9L21 9h-8z"/>'].map(p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
@@ -21,7 +21,7 @@ const ask=([q,g,...b])=>{const o=shuf([g,...b]);return{q,o,ok:o.indexOf(g)}};
 const fresh=(name,list,n)=>{let used=[];try{used=JSON.parse(localStorage['qz-used-'+name]||'[]')}catch{}const id=x=>Array.isArray(x)?x[0]:x;let pool=list.filter(x=>!used.includes(id(x)));if(pool.length<n){used=[];pool=list}const out=shuf(pool).slice(0,n);try{localStorage['qz-used-'+name]=JSON.stringify([...used,...out.map(id)])}catch{}return out};
 const RANK=n=>({11:'jack',12:'queen',13:'king',14:'ace'})[n]||n;
 const card=([n,s],x='')=>`<div class="cd ${s===1||s===2?'red':''} ${x}"><b>${n>10?'JQKA'[n-11]:n}</b><i>${'♠♥♦♣'[s]}</i></div>`;
-const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=4" alt=""></div>').join('')}</div>`};
+const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=5" alt=""></div>').join('')}</div>`};
 /* nine things on a 3 by 3 grid; the second picture changes one of them */
 const spot=()=>{
   const fl=shuf(D.spot.filter(x=>D.flip.includes(x[0]))).slice(0,3),its=shuf([...fl,...shuf(D.spot.filter(x=>!fl.includes(x))).slice(0,6)]);
