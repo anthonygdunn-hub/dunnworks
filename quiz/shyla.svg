@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" role="img" aria-label="Cartoon Shyla with her hands on her hips">
+<defs><linearGradient id="d" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb79c"/><stop offset="1" stop-color="#ff8f70"/></linearGradient><linearGradient id="h" x2="1" y2="1"><stop stop-color="#d9b27a"/><stop offset="1" stop-color="#a97c46"/></linearGradient></defs>
+<g stroke="#4a2418" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M150 318Q92 372 62 416q24 20 48 6 22 18 46 4 22 18 46 2 24 16 46-2 24 12 44-6 24 10 44-8-34-50-86-94z" fill="url(#d)"/>
+<path d="M172 340q-22 40-34 76M200 344q0 40 2 76M228 340q20 36 32 70" fill="none" stroke="#e8745a" stroke-width="4"/>
+<path d="M146 244Q88 262 62 322q-6 18 12 24l74 6 6-30-48-8q18-28 50-34z" fill="url(#d)"/>
+<path d="M254 244q58 18 84 78 6 18-12 24l-74 6-6-30 48-8q-18-28-50-34z" fill="url(#d)"/>
+<path d="M146 244q26-14 54-14t54 14q8 40-4 88-50 18-100 0-12-48-4-88z" fill="url(#d)"/>
+<path d="M118 316l12 2-3 31-13-1z" fill="#fff"/>
+<path d="M128 318q22-6 38 4 8 8 0 14 4 8-6 12-16 6-35 1z" fill="#f8cba8"/><path d="M272 318q-22-6-38 4-8 8 0 14-4 8 6 12 16 6 35 1z" fill="#f8cba8"/>
+<path d="M176 200v34q24 26 48 0v-34z" fill="#efb68f"/>
+</g>
+<path d="M232 268l5 11 12 1-9 8 3 12-11-6-10 6 2-12-9-8 12-1z" fill="#ffcb2e" stroke="#4a2418" stroke-width="3" stroke-linejoin="round"/>
+<g transform="rotate(5 200 130)">
+<g stroke="#4a2418" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<circle cx="200" cy="34" r="25" fill="url(#h)"/><path d="M184 32q16-16 32 0M186 44q14-12 28 0" fill="none" stroke="#8a6234" stroke-width="3"/>
+<path d="M118 132Q112 46 200 44t82 88q-6 26-14 30H132q-10-6-14-30z" fill="url(#h)"/>
+<ellipse cx="119" cy="142" rx="14" ry="19" fill="#f8cba8"/><ellipse cx="281" cy="142" rx="14" ry="19" fill="#f8cba8"/>
+<path d="M124 128Q126 84 200 76q74 8 76 52 4 88-76 94-80-6-76-94z" fill="#fbd3b2"/>
+</g>
+<path d="M146 78q22-20 48-22M168 74q14-9 30-11M252 76q-14-14-34-19" fill="none" stroke="#efd09c" stroke-width="5" stroke-linecap="round"/>
+<path d="M176 54q24-12 48 0" fill="none" stroke="#ff8f70" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="146" cy="168" rx="14" ry="9" fill="#ff9d86" opacity=".6"/><ellipse cx="254" cy="168" rx="14" ry="9" fill="#ff9d86" opacity=".6"/>
+<g><ellipse cx="167" cy="138" rx="18" ry="20" fill="#fff" stroke="#4a2418" stroke-width="4"/><ellipse cx="233" cy="138" rx="18" ry="20" fill="#fff" stroke="#4a2418" stroke-width="4"/>
+<circle cx="169" cy="140" r="14.5" fill="#6f9aa3"/><circle cx="231" cy="140" r="14.5" fill="#6f9aa3"/><circle cx="169" cy="140" r="8.5" fill="#24161a"/><circle cx="231" cy="140" r="8.5" fill="#24161a"/><circle cx="174" cy="134" r="5" fill="#fff"/><circle cx="236" cy="134" r="5" fill="#fff"/></g>
+<path d="M146 122l-7-6M151 116l-4-8M254 122l7-6M249 116l4-8" stroke="#4a2418" stroke-width="4" stroke-linecap="round"/>
+<path d="M150 104q16-10 32-3M218 101q16-7 32 3" fill="none" stroke="#a97c46" stroke-width="6" stroke-linecap="round"/>
+<path d="M195 160q5 6 11 0" fill="none" stroke="#d99a76" stroke-width="5" stroke-linecap="round"/>
+<path d="M168 178q32 12 64 0-4 28-32 28t-32-28z" fill="#a8324a" stroke="#4a2418" stroke-width="4" stroke-linejoin="round"/>
+<path d="M172 181q28 9 56 0l-3 8q-25 7-50 0z" fill="#fff"/><path d="M182 201q18-10 36 0-8 5-18 5t-18-5z" fill="#ff8f9c"/>
+</g></svg>
