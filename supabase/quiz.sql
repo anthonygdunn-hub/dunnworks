@@ -135,3 +135,62 @@ end $$;
 revoke all on function public.qz_join(text,text,text,boolean,text), public.qz_create(jsonb,text,text,boolean,int,text), public.qz_state(text,uuid), public.qz_answer(uuid,int,int), public.qz_host(uuid,text,int,bigint[]) from public;
 grant execute on function public.qz_join(text,text,text,boolean,text), public.qz_create(jsonb,text,text,boolean,int,text), public.qz_state(text,uuid), public.qz_answer(uuid,int,int), public.qz_host(uuid,text,int,bigint[]) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- ---------- the record of past quizzes ----------
+-- A family picks a password. A finished quiz is kept under a fingerprint of that password; the password itself is never stored.
+-- Whoever knows the password can read that family's record and take quizzes out of it. Nobody else can see it.
+create table if not exists public.qz_results (
+  id bigint generated always as identity primary key,
+  book text not null,                    -- fingerprint of the family password
+  game text not null unique,             -- the game's code and start time, so one quiz is only ever kept once
+  played_at timestamptz not null default now(),
+  data jsonb not null);                  -- {turns, teams, tn: team names, players: [{name, avatar, team, grown, score}] best first}
+create index if not exists qz_results_book on public.qz_results(book, played_at desc);
+alter table public.qz_results enable row level security;
+revoke all on public.qz_results from anon, authenticated;
+
+-- capitals, spaces, apostrophes and punctuation do not count, so the same password typed on another phone still matches
+create or replace function public.qz_bookkey(p text) returns text
+language sql immutable set search_path = '' as $$
+  select case when length(w) between 6 and 60 then encode(sha256(convert_to('shylas-big-quiz|' || w, 'UTF8')), 'hex') end
+  from (select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s''’‘`"“”.,;:!?_-]+', '', 'g') as w) x $$;
+
+-- the host's screen calls this on the winners screen
+create or replace function public.qz_keep(p_host uuid, p_book text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare g public.qz_games; b text := public.qz_bookkey(p_book); gm text;
+begin
+  if b is null then raise exception 'short_word'; end if;
+  select * into g from public.qz_games where host = p_host;
+  -- only a quiz played to its last turn, with somebody in it, goes in the record
+  if not found or g.phase <> 'end' or g.q + 1 < jsonb_array_length(g.deck) or not exists (select 1 from public.qz_players where code = g.code) then return false; end if;
+  gm := g.code || '-' || to_char(g.created_at at time zone 'UTC', 'YYYYMMDDHH24MISSUS');
+  if (select count(*) from public.qz_results where book = b and game <> gm) >= 300 then raise exception 'book_full'; end if;
+  if (select count(*) from public.qz_results) >= 50000 then raise exception 'busy'; end if;
+  insert into public.qz_results(book, game, data) values (b, gm,
+    jsonb_build_object('turns', jsonb_array_length(g.deck), 'teams', g.teams, 'tn', g.tnames, 'players',
+      (select jsonb_agg(jsonb_build_object('name', p.name, 'avatar', p.avatar, 'team', p.team, 'grown', p.grown, 'score', p.score) order by p.score desc, p.id)
+       from public.qz_players p where p.code = g.code)))
+  on conflict (game) do update set book = excluded.book, data = excluded.data;   -- saved under the wrong password? saving again moves it
+  return true;
+end $$;
+
+create or replace function public.qz_past(p_book text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare b text := public.qz_bookkey(p_book);
+begin
+  if b is null then raise exception 'short_word'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'at', (extract(epoch from r.played_at) * 1000)::bigint, 'data', r.data) order by r.played_at desc, r.id desc), '[]'::jsonb)
+    from public.qz_results r where r.book = b);
+end $$;
+
+create or replace function public.qz_forget(p_book text, p_id bigint) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.qz_results where id = p_id and book = public.qz_bookkey(p_book);
+  return found;
+end $$;
+
+revoke all on function public.qz_bookkey(text), public.qz_keep(uuid,text), public.qz_past(text), public.qz_forget(text,bigint) from public, anon, authenticated;
+grant execute on function public.qz_keep(uuid,text), public.qz_past(text), public.qz_forget(text,bigint) to anon, authenticated;
+notify pgrst, 'reload schema';

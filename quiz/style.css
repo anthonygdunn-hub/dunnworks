@@ -86,12 +86,33 @@ img.av{height:1.15em;width:1.15em;object-fit:cover;object-position:top;border-ra
 .done{display:grid;gap:10px;justify-items:center;text-align:center}
 .done .cta{order:1}
 .done .link{order:2}
-.done #tot{font-weight:700}
+.done .say{font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{background:#fff;box-shadow:none;padding:8px 14px;line-height:1.15}
 .chip[aria-pressed=true]{background:var(--sun);box-shadow:0 0 0 3px var(--ink)}
 .cfg fieldset{transition:opacity .3s}
 .cfg .dim{opacity:.45}
+
+/* ---------- the record of past quizzes ---------- */
+.sm{font-size:.85em;font-weight:500}
+.pql{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));align-items:start}
+.cfg.one{max-width:640px}
+.pql .pq{display:grid;gap:8px;padding:14px 16px;box-shadow:0 6px 0 var(--deep);animation:pop .4s backwards}
+.pqh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-weight:700}
+.pqh strong{font:400 22px/1.1 var(--show)}
+.pqw{font-weight:700}
+.pq .lead{gap:5px}
+.pq .lead li{background:#fff;font-size:17px;padding:3px 10px;grid-template-columns:22px 30px 1fr auto auto;border-radius:12px}
+.pq .lead b{font-size:22px}
+.pq .tms{display:grid;gap:5px;justify-content:stretch}
+.pq .tm{color:#fff;font-size:16px;padding:4px 10px;min-width:0}
+.pq .tm strong{font-size:19px}
+.pq .link{justify-self:end;min-height:44px;font-size:15px}
+.keep{display:grid;gap:8px;justify-items:center;width:100%}
+.kf{display:grid;gap:8px;justify-items:center;width:100%;max-width:440px;background:var(--paper);color:var(--ink);border-radius:18px;padding:12px 16px;text-align:center}
+.kf label{display:grid;gap:6px;width:100%;font-weight:700;text-align:left}
+.kf .alt{background:var(--sun);box-shadow:0 5px 0 #c98f00}
+.note.ok::before{content:"";display:inline-block;width:.42em;height:.8em;margin:0 .55em .05em .15em;border:solid currentColor;border-width:0 .2em .2em 0;transform:rotate(45deg)}
 
 /* ---------- waiting room ---------- */
 .lobby{display:grid;gap:16px;justify-items:center;text-align:center;margin:auto;width:100%;max-width:1240px}
@@ -302,11 +323,11 @@ button.p{min-height:44px}
   .hero p{font-size:22px}
   .opts{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:26px;padding:28px;align-items:start}
   .opts .more{grid-column:1/-1}
-  .cfg .card{grid-template-columns:1fr 1fr;gap:16px 28px;padding:22px 28px}
+  .cfg .pick{grid-template-columns:1fr 1fr;gap:16px 28px;padding:22px 28px}
   .cfg .wide{grid-column:1/-1}
   .chip{min-height:48px}
   .done{grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:stretch;text-align:left;gap:10px 16px}
-  .done #why,.done #tot{grid-column:1/-1}
+  .done .err,.done .say{grid-column:1/-1}
   .done .cta,.done .link{order:0}
   .done .link{justify-self:end}
   .done .cta{width:auto;min-width:240px}
@@ -352,7 +373,7 @@ button.p{min-height:44px}
   .opts{grid-area:opts}
   .setup>.act{grid-area:act;align-self:start}
   .done{grid-template-columns:minmax(0,1fr) auto auto}
-  .done #tot{grid-column:auto}
+  .done .say{grid-column:auto}
   .hero .brand{flex-direction:column;text-align:center}
   .hero .shy{--s:min(34vh,24vw,300px)}
   .lobby{grid-template-areas:"a b" "d c";gap:18px 34px}

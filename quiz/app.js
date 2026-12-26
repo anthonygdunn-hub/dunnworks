@@ -11,8 +11,8 @@ const SAVE=H?'qz-host':'qz-play';
 const rpc=async(fn,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(API+fn,{method:'POST',signal:c.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(new Error(j?.message||'net'),{api:!!j?.message});return j}finally{clearTimeout(t)}};
 const shuf=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const AV=[...(H?['shyla']:[]),'🦄','🦁','🦖','🐼','🐙','🦊','🐸','🚀','🐰','🐯','🐨','🐲'].slice(0,12);
-const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=7" alt="">':esc(a);
-const brand=(big)=>`<div class="brand ${big?'big':''}"><img class="shy" src="/quiz/shyla.svg?v=7" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
+const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=8" alt="">':esc(a);
+const brand=(big)=>`<div class="brand ${big?'big':''}"><img class="shy" src="/quiz/shyla.svg?v=8" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
 const ROUND={card:['Play your cards right','Get it right to win your stake, get it wrong and you lose it'],all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],tune:['Name that tune','Listen to the host\'s iPad'],spot:['Spot the difference','Tap the thing that has changed'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners'],who:['Guess who','The fewer clues you need, the more you score'],hum:['Hum it','Shout the song as soon as you know it']};
 const kindOf=x=>x.who?'who':x.hum?'hum':x.k;
 const SKY=[['#3b1d5e','#7b3f98','#24103d'],['#ff8a3c','#ffd36b','#a8481b'],['#7cc6e8','#dff3d0','#3e8a45'],['#4fb0ef','#d3f0ff','#e2a94b'],['#5a86c9','#dfeaff','#f4f8ff']];
@@ -55,7 +55,7 @@ const RANK=n=>({11:'jack',12:'queen',13:'king',14:'ace'})[n]||n;
 /* suits are drawn, not typed: some phones turn the typed ones into their own emoji */
 const SUIT=['<path d="M12 2C8 7 3 10 3 14.5A4.5 4.5 0 0 0 11 17.3C11 19.5 10 21 8.5 22h7C14 21 13 19.5 13 17.3A4.5 4.5 0 0 0 21 14.5C21 10 16 7 12 2z"/>','<path d="M12 21.5C5 15.5 2.5 12 2.5 8a5 5 0 0 1 9.5-2.2A5 5 0 0 1 21.5 8c0 4-2.5 7.5-9.5 13.5z"/>','<path d="M12 2l7.5 10L12 22 4.5 12z"/>','<circle cx="12" cy="7" r="4.8"/><circle cx="6.5" cy="14.5" r="4.8"/><circle cx="17.5" cy="14.5" r="4.8"/><circle cx="12" cy="12.5" r="2.5"/><path d="M12 11c0 5.5-1 9-3.5 11h7C13 20 12 16.5 12 11z"/>'].map(p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 const card=([n,s],x='')=>`<div class="cd ${s===1||s===2?'red':''} ${x}" role="img" aria-label="${RANK(n)} of ${['spades','hearts','diamonds','clubs'][s]}"><b>${n>10?'JQKA'[n-11]:n}</b>${SUIT[s]}</div>`;
-const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=7" alt=""></div>').join('')}</div>`};
+const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=8" alt=""></div>').join('')}</div>`};
 /* nine things on a 3 by 3 grid; the second picture changes one of them */
 const spot=()=>{
   const fl=shuf(D.spot.filter(x=>D.flip.includes(x[0]))).slice(0,3),its=shuf([...fl,...shuf(D.spot.filter(x=>!fl.includes(x))).slice(0,6)]);
@@ -134,7 +134,7 @@ let me=null,S=null,key='',at=0,win=new Set(),sure=false,busy=false,seq=0,rm=fals
 let form={av:H?'shyla':AV[Math.floor(Math.random()*AV.length)],grown:null,full:true,plays:true,teams:0,team:'',names:[H?.name||''],stake:1};
 const keep=()=>{try{me?localStorage[SAVE]=JSON.stringify(me):localStorage.removeItem(SAVE)}catch{}};
 const leave=()=>{hush();me=S=null;key='';keep();home()};
-const ERR={no_game:"That code isn't running. Check it with the host.",finished:'That quiz has finished.',no_name:'Pop your name in first.',full:'That quiz is full.',name_taken:'Somebody already has that name. Try another.',no_team:'Give your team a name first.',teams_full:'There are already six teams. Pick one of those.',busy:'Too many quizzes are running. Try again later.'};
+const ERR={no_game:"That code isn't running. Check it with the host.",finished:'That quiz has finished.',no_name:'Pop your name in first.',full:'That quiz is full.',name_taken:'Somebody already has that name. Try another.',no_team:'Give your team a name first.',teams_full:'There are already six teams. Pick one of those.',busy:'Too many quizzes are running. Try again later.',short_word:'The family password needs 6 letters or numbers, or more.',book_full:'That record is full. Take some old quizzes out first.'};
 const fail=e=>{const p=$('.err');if(p)p.textContent=ERR[e.message]||"Couldn't connect. Check the Wi-Fi and try again."};
 const avs=()=>`<fieldset>Pick a character<div class="avs">${AV.map(a=>`<button type="button" data-a="av" data-v="${a}" aria-label="${a}" aria-pressed="${a===form.av}">${av(a)}</button>`).join('')}</div></fieldset>`;
 /* names box; in a team game each device can hold several players */
@@ -149,18 +149,19 @@ let look=null,lk='';
 const peek=async()=>{const e=$('#cd');if(!e||H)return;const c=e.value.trim().toUpperCase();if(c===lk)return;lk=c;if(c.length!==4){if(look){look=null;redo()}return}
   try{const s=await rpc('qz_state',{p_code:c});if(lk!==c||!$('#cd'))return;look=s;redo();if(!s)fail({message:'no_game'});else $('.err').textContent=''}catch{lk=''}};
 /* the host's choices: topics, dates, rounds, who to guess and kinds of music */
-const list=(T,ids)=>{const a=T.filter(x=>ids.includes(x[0])).map(x=>x[1]);return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||''};
+const andList=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
+const list=(T,ids)=>andList(T.filter(x=>ids.includes(x[0])).map(x=>x[1]));
 const sum=()=>`${list(TOPIC,cfg.topics)}. ${cfg.when.length?list(cfg.mode==='band'?BAND:DECADE,cfg.when):'Any time'}. ${cfg.rounds.length===RND.length?'Every round':cfg.rounds.length===1?'1 round':cfg.rounds.length+' rounds'}.`;
 const totLine=()=>`That makes a quick quiz of ${plan(false).tot} turns, or a big one of ${plan(true).tot}.${cfg.when.length?' If there is not enough from the dates you picked, the quiz tops up from other years.':''}`;
 function choices(){
   const chips=(k,T)=>`<div class="chips">${T.map(x=>`<button type="button" class="chip" data-a="tog" data-k="${k}" data-v="${x[0]}" aria-pressed="${cfg[k].includes(x[0])}">${x[1]}</button>`).join('')}</div>`;
-  app.innerHTML=`<div class="cfg"><div class="card"><div class="hd wide"><h2>What's in the quiz?</h2><p>Tap to switch things on or off. Yellow means it's in.</p></div>
+  app.innerHTML=`<div class="cfg"><div class="card pick"><div class="hd wide"><h2>What's in the quiz?</h2><p>Tap to switch things on or off. Yellow means it's in.</p></div>
   <fieldset>Topics for the questions${chips('topics',TOPIC)}</fieldset>
   <fieldset id="fm">Kinds of music, for music questions and Hum it${chips('music',MUSIC)}</fieldset>
   <fieldset class="wide">From when?<div class="chips"><button type="button" class="chip" data-a="any" aria-pressed="${!cfg.when.length}">Any time</button>${(cfg.mode==='band'?BAND:DECADE).map(x=>`<button type="button" class="chip" data-a="tog" data-k="when" data-v="${x[0]}" aria-pressed="${cfg.when.includes(x[0])}">${x[1]}</button>`).join('')}<button type="button" class="link" data-a="mode">${cfg.mode==='band'?'Pick by decade instead':'Pick by era instead'}</button></div></fieldset>
   <fieldset class="wide">Rounds${chips('rounds',RND)}</fieldset>
   <fieldset class="wide" id="fw">Guess who can be${chips('who',WHO)}</fieldset>
-  </div><div class="done"><p class="err" role="alert" id="why"></p><p id="tot"></p><button type="button" class="link" data-a="cfgall">Put everything back in</button><button type="button" class="cta" data-a="cfgdone">Done</button></div></div>`;
+  </div><div class="done"><p class="err" role="alert" id="why"></p><p class="say" id="tot"></p><button type="button" class="link" data-a="cfgall">Put everything back in</button><button type="button" class="cta" data-a="cfgdone">Done</button></div></div>`;
   cfgLive();
 }
 /* after a tap on the choices screen: new turn counts, and choices that no longer matter go faint */
@@ -170,6 +171,44 @@ function cfgLive(){
   $$('[data-k=when]').forEach(z=>z.setAttribute('aria-pressed',cfg.when.includes(z.dataset.v)));
   $('#fm').classList.toggle('dim',!cfg.topics.includes('music')&&!cfg.rounds.includes('hum'));
   $('#fw').classList.toggle('dim',!cfg.rounds.includes('who'));
+}
+/* ---------- the record of past quizzes: kept online under the family's password, which this device remembers ---------- */
+let book='',pastSeq=0;try{book=localStorage['qz-book']||''}catch{}
+const setBook=w=>{book=w;try{if(w)localStorage['qz-book']=w;else localStorage.removeItem('qz-book')}catch{}};
+/* capitals, spaces and punctuation do not count (the server ignores them too), so the same password matches on every phone */
+const wordOK=w=>w.replace(/[\s'’‘`"“”.,;:!?_-]+/g,'').length>=6;
+const WORD='<input type="text" id="bk" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="6 letters or numbers, or more">';
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const stamp=ms=>{const d=new Date(+ms),h=d.getHours(),m=d.getMinutes();return `${DAY[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}${d.getFullYear()===new Date().getFullYear()?'':' '+d.getFullYear()}, ${h%12||12}.${m<10?'0':''}${m}${h<12?'am':'pm'}`};
+/* who won a kept quiz: teams by their average, exactly as the winners screen works it out */
+const table=d=>{const P=Array.isArray(d.players)?d.players:[],T=d.teams?(d.tn||[]).map((n,t)=>{const m=P.filter(p=>p.team===t);return{t,name:n,score:m.length?Math.round(m.reduce((a,p)=>a+(+p.score||0),0)/m.length):0,n:m.length}}).filter(x=>x.n).sort((a,b)=>b.score-a.score||a.t-b.t):null,
+  r=T||P,top=r.filter(x=>+x.score===+r[0].score);
+  return{P,T,head:!r.length?'Nobody played':top.length>1?`A draw between ${andList(top.map(x=>x.name))}`:`${r[0].name} won`}};
+async function past(){
+  const n=++pastSeq;scrollTo(0,0);
+  if(!book){app.innerHTML=`<form class="cfg one" id="bf" novalidate><div class="card"><div class="hd"><h2>Past quizzes</h2></div>
+  <p>Every finished quiz can be kept: the date, who played and the final scores. The record is saved online under your family password, so it opens on any phone or tablet, and nobody without the password can see it.</p>
+  <label>Family password${WORD}</label>
+  <p class="sm">First time? Make one up, then use the same one on every device. Capitals and spaces don't matter. Write it down, because it can't be looked up or reset.</p></div>
+  <div class="done"><p class="err" role="alert"></p><p class="say"></p><button type="button" class="link" data-a="home">Back</button><button class="cta">Open the record</button></div></form>`;return}
+  app.innerHTML=`<div class="cfg"><div class="hd"><h2>Past quizzes</h2><p id="pn">Opening the record…</p></div><ol class="pql" id="pl"></ol>
+  <div class="done"><p class="err" role="alert"></p><p class="say"></p><button type="button" class="link" data-a="bkout">Use a different password</button><button type="button" class="cta" data-a="home">Back</button></div></div>`;
+  try{const r=await rpc('qz_past',{p_book:book});if(n!==pastSeq||!$('#pl'))return;
+    $('#pn').textContent=r.length?`${r.length} ${r.length>1?'quizzes':'quiz'} kept, newest first.`:'No quizzes kept under this password yet. One appears here as soon as a quiz finishes on a host screen that uses the same password. Expected some? Check the spelling.';
+    $('#pl').innerHTML=r.map(x=>{const d=x.data||{},t=table(d);return `<li class="card pq"><div class="pqh"><strong>${esc(stamp(x.at))}</strong><span>${+d.turns||0} turns</span></div><p class="pqw">${esc(t.head)}</p>
+      ${t.T?`<div class="tms">${t.T.map(m=>`<div class="tm" style="--c:var(--t${m.t})"><b>${ICON[m.t]||''}</b><span>${esc(m.name)}</span><strong>${m.score}</strong></div>`).join('')}</div>`:''}
+      <ol class="lead">${t.P.map((q,i)=>`<li><span>${i+1}</span><b>${av(q.avatar)}</b><span>${esc(q.name)}${t.T?' '+(ICON[q.team]||''):''}</span><span></span><span class="pt">${+q.score||0}</span></li>`).join('')}</ol>
+      <button type="button" class="link" data-a="del" data-id="${+x.id}">Take this one out</button></li>`}).join('')}
+  catch(e){if(n===pastSeq&&$('#pn')){$('#pn').textContent='';fail(e)}}
+}
+/* the host's winners screen puts the result in the record: straight away if this device knows the password, otherwise it asks */
+async function record(){
+  const k=$('#kp');if(!k||!me||!me.host)return;
+  if(!book){k.innerHTML=`<form class="kf" id="kf" novalidate><label>Keep this result? Type your family password${WORD}</label><button class="alt">Keep it</button><p class="err" role="alert"></p><p class="sm">First time? Make one up and use the same one on every device. Past quizzes on the first screen opens the record.</p></form>`;return}
+  k.innerHTML='<p class="note">Saving this in your record…</p>';const h=me.host;
+  try{const ok=await rpc('qz_keep',{p_host:h,p_book:book});if(!k.isConnected||!me||me.host!==h)return;
+    k.innerHTML=ok?'<p class="note ok">Saved in your record of past quizzes</p>':'<p class="note">This one could not go in the record.</p>'}
+  catch(e){if(!k.isConnected)return;k.innerHTML=`<p class="note">${esc(ERR[e.message]||"Couldn't save this in your record.")}</p><div class="row"><button type="button" class="alt" data-a="rec">Try again</button><button type="button" class="link" data-a="rekey">Change the password</button></div>`}
 }
 function home(){
   look=null;lk='';
@@ -182,13 +221,13 @@ function home(){
     <fieldset>How long?${seg('full',[[0,`Quick, ${plan(false).tot} turns`],[1,`Big one, ${plan(true).tot} turns`]],+form.full)}</fieldset>
   </div><div class="g" id="me">${meBox()}</div>
   <div class="more"><div><strong>What's in the quiz?</strong><p>${esc(sum())}</p></div><button type="button" class="alt" data-a="cfg">Change what's in it</button></div></div>
-  <div class="act"><p class="err" role="alert"></p><button class="cta">Make my quiz</button></div></form>`
+  <div class="act"><p class="err" role="alert"></p><button class="cta">Make my quiz</button><button type="button" class="link" data-a="past">Past quizzes</button></div></form>`
   :`<form class="setup" id="jf" novalidate><div class="hero">${brand()}<p>Ask the host for the four-letter code.</p></div>
   <div class="card opts"><div class="g">
     <label>Code from the host's screen<input type="text" id="cd" class="cdi" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(pre)}"></label>
     <fieldset>Whose questions do you want?${seg('grown',[[0,'Kids'],[1,'Grown-ups']],form.grown===null?-1:+form.grown)}</fieldset>
   </div><div class="g" id="me">${meBox()}</div></div>
-  <div class="act"><p class="err" role="alert"></p><button class="cta">Join in</button><button type="button" class="link" data-a="watch">Just show it on this screen</button></div></form>`;
+  <div class="act"><p class="err" role="alert"></p><button class="cta">Join in</button><div class="row"><button type="button" class="link" data-a="watch">Just show it on this screen</button><button type="button" class="link" data-a="past">Past quizzes</button></div></div></form>`;
   if(!H)peek();
 }
 
@@ -268,8 +307,8 @@ function ladder(move){
 }
 function end(first){
   const T=S.teams?teams():0,tie=a=>a[1]&&(a[0].s??a[0].score)===(a[1].s??a[1].score),r=T?T.map(x=>({name:S.tn[x.t],avatar:ICON[x.t],score:x.s})):S.players;
-  app.innerHTML=`<div class="fin"><div class="win"><h1>${r[0]?tie(r)?"It's a draw!":`${esc(r[0].name)} ${T?'win':'wins'}!`:'All done!'}</h1><div class="pod">${[1,0,2].filter(i=>r[i]).map(i=>`<div style="height:${[100,78,60][i]}%;animation-delay:${[1.4,.7,0][i]}s"><span class="pa">${av(r[i].avatar)}</span>${esc(r[i].name)}<br>${r[i].score}</div>`).join('')}</div></div><div class="tbl"><ol class="lead" id="ld"></ol><button class="cta" data-a="leave">${me.host?'Make another quiz':'Play again'}</button></div></div>`;
-  ladder(false);$$('.plus').forEach(e=>e.textContent='');confetti(first?40:160);if(!first)tune([523,659,784,1047,1319]);
+  app.innerHTML=`<div class="fin"><div class="win"><h1>${r[0]?tie(r)?"It's a draw!":`${esc(r[0].name)} ${T?'win':'wins'}!`:'All done!'}</h1><div class="pod">${[1,0,2].filter(i=>r[i]).map(i=>`<div style="height:${[100,78,60][i]}%;animation-delay:${[1.4,.7,0][i]}s"><span class="pa">${av(r[i].avatar)}</span>${esc(r[i].name)}<br>${r[i].score}</div>`).join('')}</div></div><div class="tbl"><ol class="lead" id="ld"></ol>${me.host?'<div class="keep" id="kp"></div>':''}<button class="cta" data-a="leave">${me.host?'Make another quiz':'Play again'}</button></div></div>`;
+  ladder(false);record();$$('.plus').forEach(e=>e.textContent='');confetti(first?40:160);if(!first)tune([523,659,784,1047,1319]);
 }
 /* small updates that must not rebuild the screen */
 function live(){
@@ -284,7 +323,9 @@ function live(){
   $$('[data-a=stake]').forEach(b=>b.disabled=S.pick!=null);
   if(x.who){const n=shown();$$('.clue').forEach((e,i)=>{if(i<n&&e.classList.contains('hid')){e.classList.remove('hid');e.textContent=x.who[i]}})}
   else if(x.k==='film')x.order.slice(0,S.gone).forEach(n=>$(`[data-n="${n}"]`)?.classList.add('off'));
-  if(S.pick!=null)$$('[data-a=pick]').forEach(b=>{const i=+b.dataset.i;b.disabled=true;b.classList.toggle('pick',i===S.pick);b.classList.toggle('dim',i!==S.pick)});
+  /* in the cards round the bet is part of the pick, so a page that was refreshed still shows which way the player went and how much */
+  if(S.pick!=null){if(x.k==='card')$$('[data-a=stake]').forEach(z=>z.setAttribute('aria-pressed',+z.dataset.v===S.pick>>1));
+    $$('[data-a=pick]').forEach(b=>{const hit=b.dataset.side!=null?+b.dataset.side===S.pick%2:+b.dataset.i===S.pick;b.disabled=true;b.classList.toggle('pick',hit);b.classList.toggle('dim',!hit)})}
   else if(S.me)$$('[data-a=pick]').forEach(b=>{b.disabled=false;b.classList.remove('pick','dim')});
   const n=$('#nt');if(n)n.textContent=S.pick==null?'':x.k==='card'?`${[200,500,1000][S.pick>>1]} on ${S.pick%2?'lower':'higher'}!`:'Locked in!';
   const go=$('.go'),left=S.players.filter(p=>!p.in);
@@ -298,6 +339,13 @@ const bar=()=>{const b=$('.bar i');if(!b||S?.phase!=='q')return;const x=S.x,t=(D
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');wake();if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
   const press=()=>b.parentElement.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));
+  if(a==='past'){grab();past()}
+  if(a==='home'){pastSeq++;home();scrollTo(0,0)}
+  if(a==='bkout'){setBook('');past()}
+  if(a==='rec')record();
+  if(a==='rekey'){setBook('');record()}
+  if(a==='del'){if(b.dataset.sure){b.disabled=true;rpc('qz_forget',{p_book:book,p_id:+b.dataset.id}).then(()=>past()).catch(x=>{b.disabled=false;fail(x)})}
+    else{b.dataset.sure=1;b.textContent='Tap again to take it out for good';setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.sure;b.textContent='Take this one out'}},4000)}}
   if(a==='cfg'){grab();choices();scrollTo(0,0)}
   if(a==='cfgdone'){home();scrollTo(0,0)}
   if(a==='cfgall'){cfg=CFG0();keepCfg();choices();beep(660,.06)}
@@ -333,7 +381,9 @@ document.addEventListener('click',e=>{
     if(S.x.k==='dare'){if(win.size)host('reveal',[...win])}
     else if(all||sure)host('reveal');else{sure=true;live();setTimeout(()=>{sure=false;if(S?.phase==='q')live()},4000)}}
 });
-document.addEventListener('submit',async e=>{e.preventDefault();wake();if(busy)return;grab();const team=H?form.teams:look?.teams,ns=(team?form.names:form.names.slice(0,1)).map(n=>n.trim()).filter(Boolean),nm=ns.length>1?ns.slice(0,-1).join(', ')+' & '+ns[ns.length-1]:ns[0]||'';
+document.addEventListener('submit',async e=>{e.preventDefault();wake();
+  if(e.target.id==='bf'||e.target.id==='kf'){const w=$('#bk').value.trim();if(!wordOK(w))return fail({message:'short_word'});setBook(w);return e.target.id==='bf'?past():record()}
+  if(busy)return;grab();const team=H?form.teams:look?.teams,ns=(team?form.names:form.names.slice(0,1)).map(n=>n.trim()).filter(Boolean),nm=ns.length>1?ns.slice(0,-1).join(', ')+' & '+ns[ns.length-1]:ns[0]||'';
   if(!nm&&(!H||form.plays))return fail({message:'no_name'});
   if(!H&&form.grown===null){$('.err').textContent="Pick kids' or grown-ups' questions.";return}
   if(team&&(!H||form.plays)&&!form.team.trim())return fail({message:'no_team'});
