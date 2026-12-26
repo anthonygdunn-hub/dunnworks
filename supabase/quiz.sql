@@ -155,20 +155,21 @@ language sql immutable set search_path = '' as $$
   select case when length(w) between 6 and 60 then encode(sha256(convert_to('shylas-big-quiz|' || w, 'UTF8')), 'hex') end
   from (select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s''’‘`"“”.,;:!?_-]+', '', 'g') as w) x $$;
 
--- the host's screen calls this on the winners screen
+-- the host's screen calls this on the winners screen.
+-- a quiz the host stopped early can be kept too, if the host asks: "at" is the turn it stopped on
 create or replace function public.qz_keep(p_host uuid, p_book text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare g public.qz_games; b text := public.qz_bookkey(p_book); gm text;
 begin
   if b is null then raise exception 'short_word'; end if;
   select * into g from public.qz_games where host = p_host;
-  -- only a quiz played to its last turn, with somebody in it, goes in the record
-  if not found or g.phase <> 'end' or g.q + 1 < jsonb_array_length(g.deck) or not exists (select 1 from public.qz_players where code = g.code) then return false; end if;
+  -- only a quiz that has ended, got as far as a first question and has somebody in it goes in the record
+  if not found or g.phase <> 'end' or g.q < 0 or not exists (select 1 from public.qz_players where code = g.code) then return false; end if;
   gm := g.code || '-' || to_char(g.created_at at time zone 'UTC', 'YYYYMMDDHH24MISSUS');
   if (select count(*) from public.qz_results where book = b and game <> gm) >= 300 then raise exception 'book_full'; end if;
   if (select count(*) from public.qz_results) >= 50000 then raise exception 'busy'; end if;
   insert into public.qz_results(book, game, data) values (b, gm,
-    jsonb_build_object('turns', jsonb_array_length(g.deck), 'teams', g.teams, 'tn', g.tnames, 'players',
+    jsonb_build_object('turns', jsonb_array_length(g.deck), 'at', g.q + 1, 'teams', g.teams, 'tn', g.tnames, 'players',
       (select jsonb_agg(jsonb_build_object('name', p.name, 'avatar', p.avatar, 'team', p.team, 'grown', p.grown, 'score', p.score) order by p.score desc, p.id)
        from public.qz_players p where p.code = g.code)))
   on conflict (game) do update set book = excluded.book, data = excluded.data;   -- saved under the wrong password? saving again moves it
@@ -193,4 +194,40 @@ end $$;
 
 revoke all on function public.qz_bookkey(text), public.qz_keep(uuid,text), public.qz_past(text), public.qz_forget(text,bigint) from public, anon, authenticated;
 grant execute on function public.qz_keep(uuid,text), public.qz_past(text), public.qz_forget(text,bigint) to anon, authenticated;
+notify pgrst, 'reload schema';
+
+-- ---------- leaving, starting again and scrapping ----------
+-- a player takes themselves out of a quiz: they come off the leaderboard and nobody waits for their answer
+create or replace function public.qz_leave(p_token uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.qz_players where token = p_token;
+  return found;
+end $$;
+
+-- the host starts again with the same players: scores back to nothing, new questions, back to the waiting room.
+-- The start time moves on too, so the record of past quizzes treats it as a new quiz rather than writing over the last one.
+create or replace function public.qz_again(p_host uuid, p_deck jsonb) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare g public.qz_games;
+begin
+  if jsonb_typeof(p_deck) <> 'array' or jsonb_array_length(p_deck) not between 1 and 40 or length(p_deck::text) > 60000 then raise exception 'bad_deck'; end if;
+  select * into g from public.qz_games where host = p_host for update;
+  if not found then return false; end if;
+  delete from public.qz_answers a using public.qz_players p where a.player = p.id and p.code = g.code;
+  update public.qz_players set score = 0, streak = 0, delta = 0 where code = g.code;
+  update public.qz_games set deck = p_deck, phase = 'lobby', q = -1, gone = 0, asked_at = null, created_at = now() where code = g.code;
+  return true;
+end $$;
+
+-- the host scraps a quiz: it is gone for everyone. Anything already in the record of past quizzes stays there.
+create or replace function public.qz_scrap(p_host uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.qz_games where host = p_host;
+  return found;
+end $$;
+
+revoke all on function public.qz_leave(uuid), public.qz_again(uuid,jsonb), public.qz_scrap(uuid) from public, anon, authenticated;
+grant execute on function public.qz_leave(uuid), public.qz_again(uuid,jsonb), public.qz_scrap(uuid) to anon, authenticated;
 notify pgrst, 'reload schema';

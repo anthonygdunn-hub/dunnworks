@@ -11,8 +11,8 @@ const SAVE=H?'qz-host':'qz-play';
 const rpc=async(fn,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(API+fn,{method:'POST',signal:c.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(new Error(j?.message||'net'),{api:!!j?.message});return j}finally{clearTimeout(t)}};
 const shuf=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const AV=[...(H?['shyla']:[]),'🦄','🦁','🦖','🐼','🐙','🦊','🐸','🚀','🐰','🐯','🐨','🐲'].slice(0,12);
-const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=8" alt="">':esc(a);
-const brand=(big)=>`<div class="brand ${big?'big':''}"><img class="shy" src="/quiz/shyla.svg?v=8" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
+const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=9" alt="">':esc(a);
+const brand=(big)=>`<div class="brand ${big?'big':''}"><img class="shy" src="/quiz/shyla.svg?v=9" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
 const ROUND={card:['Play your cards right','Get it right to win your stake, get it wrong and you lose it'],all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],tune:['Name that tune','Listen to the host\'s iPad'],spot:['Spot the difference','Tap the thing that has changed'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners'],who:['Guess who','The fewer clues you need, the more you score'],hum:['Hum it','Shout the song as soon as you know it']};
 const kindOf=x=>x.who?'who':x.hum?'hum':x.k;
 const SKY=[['#3b1d5e','#7b3f98','#24103d'],['#ff8a3c','#ffd36b','#a8481b'],['#7cc6e8','#dff3d0','#3e8a45'],['#4fb0ef','#d3f0ff','#e2a94b'],['#5a86c9','#dfeaff','#f4f8ff']];
@@ -55,7 +55,7 @@ const RANK=n=>({11:'jack',12:'queen',13:'king',14:'ace'})[n]||n;
 /* suits are drawn, not typed: some phones turn the typed ones into their own emoji */
 const SUIT=['<path d="M12 2C8 7 3 10 3 14.5A4.5 4.5 0 0 0 11 17.3C11 19.5 10 21 8.5 22h7C14 21 13 19.5 13 17.3A4.5 4.5 0 0 0 21 14.5C21 10 16 7 12 2z"/>','<path d="M12 21.5C5 15.5 2.5 12 2.5 8a5 5 0 0 1 9.5-2.2A5 5 0 0 1 21.5 8c0 4-2.5 7.5-9.5 13.5z"/>','<path d="M12 2l7.5 10L12 22 4.5 12z"/>','<circle cx="12" cy="7" r="4.8"/><circle cx="6.5" cy="14.5" r="4.8"/><circle cx="17.5" cy="14.5" r="4.8"/><circle cx="12" cy="12.5" r="2.5"/><path d="M12 11c0 5.5-1 9-3.5 11h7C13 20 12 16.5 12 11z"/>'].map(p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 const card=([n,s],x='')=>`<div class="cd ${s===1||s===2?'red':''} ${x}" role="img" aria-label="${RANK(n)} of ${['spades','hearts','diamonds','clubs'][s]}"><b>${n>10?'JQKA'[n-11]:n}</b>${SUIT[s]}</div>`;
-const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=8" alt=""></div>').join('')}</div>`};
+const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=9" alt=""></div>').join('')}</div>`};
 /* nine things on a 3 by 3 grid; the second picture changes one of them */
 const spot=()=>{
   const fl=shuf(D.spot.filter(x=>D.flip.includes(x[0]))).slice(0,3),its=shuf([...fl,...shuf(D.spot.filter(x=>!fl.includes(x))).slice(0,6)]);
@@ -173,7 +173,7 @@ function cfgLive(){
   $('#fw').classList.toggle('dim',!cfg.rounds.includes('who'));
 }
 /* ---------- the record of past quizzes: kept online under the family's password, which this device remembers ---------- */
-let book='',pastSeq=0;try{book=localStorage['qz-book']||''}catch{}
+let book='',pastSeq=0,saving=null;try{book=localStorage['qz-book']||''}catch{}
 const setBook=w=>{book=w;try{if(w)localStorage['qz-book']=w;else localStorage.removeItem('qz-book')}catch{}};
 /* capitals, spaces and punctuation do not count (the server ignores them too), so the same password matches on every phone */
 const wordOK=w=>w.replace(/[\s'’‘`"“”.,;:!?_-]+/g,'').length>=6;
@@ -195,18 +195,19 @@ async function past(){
   <div class="done"><p class="err" role="alert"></p><p class="say"></p><button type="button" class="link" data-a="bkout">Use a different password</button><button type="button" class="cta" data-a="home">Back</button></div></div>`;
   try{const r=await rpc('qz_past',{p_book:book});if(n!==pastSeq||!$('#pl'))return;
     $('#pn').textContent=r.length?`${r.length} ${r.length>1?'quizzes':'quiz'} kept, newest first.`:'No quizzes kept under this password yet. One appears here as soon as a quiz finishes on a host screen that uses the same password. Expected some? Check the spelling.';
-    $('#pl').innerHTML=r.map(x=>{const d=x.data||{},t=table(d);return `<li class="card pq"><div class="pqh"><strong>${esc(stamp(x.at))}</strong><span>${+d.turns||0} turns</span></div><p class="pqw">${esc(t.head)}</p>
+    $('#pl').innerHTML=r.map(x=>{const d=x.data||{},t=table(d);return `<li class="card pq"><div class="pqh"><strong>${esc(stamp(x.at))}</strong><span>${+d.at&&+d.at<+d.turns?`stopped at turn ${+d.at} of ${+d.turns}`:`${+d.turns||0} turns`}</span></div><p class="pqw">${esc(t.head)}</p>
       ${t.T?`<div class="tms">${t.T.map(m=>`<div class="tm" style="--c:var(--t${m.t})"><b>${ICON[m.t]||''}</b><span>${esc(m.name)}</span><strong>${m.score}</strong></div>`).join('')}</div>`:''}
       <ol class="lead">${t.P.map((q,i)=>`<li><span>${i+1}</span><b>${av(q.avatar)}</b><span>${esc(q.name)}${t.T?' '+(ICON[q.team]||''):''}</span><span></span><span class="pt">${+q.score||0}</span></li>`).join('')}</ol>
       <button type="button" class="link" data-a="del" data-id="${+x.id}">Take this one out</button></li>`}).join('')}
   catch(e){if(n===pastSeq&&$('#pn')){$('#pn').textContent='';fail(e)}}
 }
 /* the host's winners screen puts the result in the record: straight away if this device knows the password, otherwise it asks */
-async function record(){
-  const k=$('#kp');if(!k||!me||!me.host)return;
+async function record(go){
+  const k=$('#kp');if(!k||!me||!me.host||S.q<0)return;
+  if(S.q+1<S.total&&!go){k.innerHTML=more?'<button type="button" class="alt" data-a="rec">Keep this result</button>':'';return}
   if(!book){k.innerHTML=`<form class="kf" id="kf" novalidate><label>Keep this result? Type your family password${WORD}</label><button class="alt">Keep it</button><p class="err" role="alert"></p><p class="sm">First time? Make one up and use the same one on every device. Past quizzes on the first screen opens the record.</p></form>`;return}
   k.innerHTML='<p class="note">Saving this in your record…</p>';const h=me.host;
-  try{const ok=await rpc('qz_keep',{p_host:h,p_book:book});if(!k.isConnected||!me||me.host!==h)return;
+  try{const ok=await(saving=rpc('qz_keep',{p_host:h,p_book:book}));if(!k.isConnected||!me||me.host!==h)return;
     k.innerHTML=ok?'<p class="note ok">Saved in your record of past quizzes</p>':'<p class="note">This one could not go in the record.</p>'}
   catch(e){if(!k.isConnected)return;k.innerHTML=`<p class="note">${esc(ERR[e.message]||"Couldn't save this in your record.")}</p><div class="row"><button type="button" class="alt" data-a="rec">Try again</button><button type="button" class="link" data-a="rekey">Change the password</button></div>`}
 }
@@ -236,8 +237,10 @@ async function pull(){
   if(!me||document.hidden)return;const n=++seq,who=me;
   try{const s=await rpc('qz_state',{p_code:me.code,p_token:me.token||null});
     if(n!==seq||who!==me)return;document.getElementById('net').hidden=true;
+    /* a host who is taken out as a player carries on hosting; anybody else who is out goes back to the first screen */
+    if(s&&me.host&&me.token&&!s.me){delete me.token;keep()}
     if(!s||(me.token&&!s.me)){const kicked=!!s;leave();const p=$('.err');if(p)p.textContent=kicked?"You're out of that quiz. You can join again.":'That quiz has finished.';return}
-    S=s;at=Date.now()-(s.ms||0);show();
+    S=s;at=Date.now()-(s.ms||0);show();if(more===null)probe();
   }catch{if(who===me)document.getElementById('net').hidden=false}
 }
 async function host(act,ids=[]){if(busy)return;busy=true;try{await rpc('qz_host',{p_host:me.host,p_act:act,p_q:S.q,p_ids:ids});sure=false;await pull()}catch{document.getElementById('net').hidden=false}finally{busy=false}}
@@ -262,10 +265,36 @@ function lobby(){
   if(me.host||me.watch){try{const m=qrcode(0,'M');m.addData(url);m.make();qr=`<div class="qr">${m.createSvgTag({scalable:true,margin:0})}</div><p>Or point your camera at this</p>`}catch{}}
   app.innerHTML=me.host||me.watch?`<div class="lobby"><div class="a">${brand()}<h2>Go to ${esc(location.host)}/quiz and type</h2><div class="code">${esc(me.code)}</div></div>
   <div class="b">${qr}</div><div class="c"><div class="ppl" id="pp"></div></div>
-  <div class="d">${me.host?'<button class="cta" data-a="next">Start the quiz</button><p id="mv" hidden>Tap a name to move them to the next team</p>':''}<div class="row">${me.host?'<button class="link" data-a="rm">Remove somebody</button>':''}<button class="link" data-a="leave">Leave</button></div></div></div>`
+  <div class="d">${me.host?'<button class="cta" data-a="next">Start the quiz</button><p id="mv" hidden>Tap a name to move them to the next team</p>':''}<div class="row">${me.host?'<button class="link" data-a="rm">Remove somebody</button>':''}${me.host&&more?'<button class="link" data-a="scrap" data-t="Scrap this quiz">Scrap this quiz</button>':'<button class="link" data-a="leave">Leave</button>'}</div></div></div>`
   :`<div class="mid">${brand(1)}<h2>You're in!</h2><p class="wait">Waiting for the host to start</p><div class="ppl" id="pp"></div><button class="link" data-a="leave">Leave</button></div>`;
 }
-const top=()=>{const m=mine();return `<div class="top"><span>${S.q+1} of ${S.total}</span><span>${m?`${m.score} points`:`Code ${esc(me.code)}`}</span><span class="row" style="flex-wrap:nowrap;gap:0"><button class="link" data-a="mute">${mute?'Sound on':'Sound off'}</button></span></div>`};
+const top=()=>{const m=mine();return `<div class="top"><span>${S.q+1} of ${S.total}</span><span>${m?`${m.score} points`:`Code ${esc(me.code)}`}</span><button class="link" data-a="menu">Menu</button></div>`};
+/* leaving, starting again and scrapping need three newer functions in the database. The page asks once whether they are there
+   (a "leave" for a seat that does not exist changes nothing) and only then shows the buttons that depend on them */
+let more=null,probing=false;
+const probe=()=>{if(probing||more===true)return;probing=true;
+  rpc('qz_leave',{p_token:'00000000-0000-4000-8000-000000000000'}).then(()=>{more=true;if(me&&S){key='';show()}},e=>{more=e.api?false:null}).then(()=>{probing=false})};
+/* the menu: sound for everyone, a way out for players, and the host's ways to start again, stop early, scrap it or take somebody out.
+   Anything that cannot be undone needs two taps */
+const opt=(a,t,why)=>`<button type="button" class="alt" data-a="${a}" data-t="${t}">${t}</button><p>${why}</p>`;
+const menu=()=>`<div class="menu" id="mn" hidden><div class="back" data-a="menu"></div><div class="card sheet" role="dialog" aria-label="Menu">
+  <button type="button" class="alt" data-a="mute">${mute?'Sound on':'Sound off'}</button>
+  ${me.host?(more?opt('again','Start again','Everyone stays in, scores go back to zero and new questions are dealt.'):'')+(S.phase==='q'?'<button type="button" class="alt" data-a="rmq">Remove somebody</button><p>For a phone that has died, or somebody who has wandered off.</p>':'')+opt('endnow','End the quiz now','Shows the winners with the scores so far.')+(more?opt('scrap','Scrap this quiz','It disappears for everyone, with no winners.'):'')
+  :me.token?(more?opt('quit','Leave the quiz','You come out of the quiz and your points go with you.'):''):opt('quit','Stop showing the quiz','This screen goes back to the start.')}
+  <button type="button" class="cta" data-a="menu">Back to the quiz</button></div></div>`;
+/* same players, scores back to zero, new questions, back to the waiting room. A result that is being saved finishes first */
+async function restart(){if(busy||!me||!me.host)return;busy=true;
+  try{if(saving)await saving.catch(()=>{});const full=me.full!=null?me.full:S.total!==plan(false).tot;
+    await rpc('qz_again',{p_host:me.host,p_deck:deck(full)});await pull()}
+  catch{document.getElementById('net').hidden=false}finally{busy=false}}
+async function scrap(){if(busy||!me||!me.host)return;busy=true;
+  try{await rpc('qz_scrap',{p_host:me.host});leave()}catch{document.getElementById('net').hidden=false}finally{busy=false}}
+/* a player who leaves before the end comes off the leaderboard. After the end, leaving changes nothing for anybody else */
+function quit(){const t=more&&me&&!me.host&&me.token&&S&&S.phase!=='end'?me.token:null;
+  /* a host can only get here from the waiting room while the database has no way to scrap a quiz yet: end it instead */
+  if(me&&me.host&&S&&S.phase==='lobby')rpc('qz_host',{p_host:me.host,p_act:'end',p_q:S.q}).catch(()=>{});
+  leave();
+  if(t)rpc('qz_leave',{p_token:t}).catch(()=>setTimeout(()=>rpc('qz_leave',{p_token:t}).catch(()=>{}),3000))}
 /* music notes, drawn so they look the same everywhere */
 const TUNEPIC=`<div class="notes" aria-hidden="true">${[0,1,0,1].map(i=>`<svg viewBox="0 0 24 24"><path d="${i?'M8 5l12-2.5v13a3.5 3.5 0 1 1-2-3.16V6.9l-8 1.7v9.9a3.5 3.5 0 1 1-2-3.16z':'M10 3h2c.5 3 5 4 5 9-1.5-2.5-3-3.5-5-4v10a4 4 0 1 1-2-3.46z'}"/></svg>`).join('')}</div>`;
 /* guess who: a mystery figure and four clue cards that turn over one at a time */
@@ -275,14 +304,14 @@ const shown=()=>Math.max(1,Math.min(4,S.gone-1));
 let hi=0;
 const showSong=()=>{const e=$('#sg'),h=S&&S.x&&S.x.hum;if(e&&h&&h.length){const s=h[hi%h.length];e.textContent=s[0]+(s[1]?` (${s[1]})`:'')}};
 function question(first){
-  const x=S.x,s=side(),r=ROUND[kindOf(x)],tiles=s.o,can=!!S.me;hi=0;
+  const x=S.x,s=side(),r=ROUND[kindOf(x)],tiles=s.o,can=!!S.me;hi=0;rm=false;
   const pic=x.who?whoBox(x):x.k==='film'?board(x):x.k==='spot'?pair(x,s):x.k==='card'?cards(x):x.k==='tune'?TUNEPIC:x.hum?(me.host?'<div class="secret"><small>Secret song. Only this screen shows it, so hum it or whisper it to your hummer!</small><div class="big" id="sg"></div></div>':TUNEPIC):'';
   /* the host's extra button sits with the picture it changes */
   const extra=!me.host?'':x.who?'<button class="alt" data-a="piece">Another clue</button>':x.k==='film'?'<button class="alt" data-a="piece">Take a piece away</button>':x.k==='tune'?'<button class="alt" data-a="tune">Play it again</button>':x.hum?'<button class="alt" data-a="song">Different song</button>':'';
   app.innerHTML=`<div class="play k-${x.k} ${x.who?'k-who':''} ${x.hum?'k-hum':''} ${can?'can':'tv'}">${top()}<div class="bar"><i></i></div>
   <div class="ask"><p class="rnd">${r[0]}: ${r[1][0].toLowerCase()+r[1].slice(1)}</p><h2>${esc(s.q)}</h2>${pic}${x.big&&x.big.o&&!can?`<p><b>Grown-ups:</b> ${esc(x.big.q)}</p>`:''}<div class="row">${extra}${canSay?'<button class="alt" data-a="say">Read it to me</button>':''}<div class="note" id="nt" role="status"></div></div></div>
   ${tiles?`<div class="ans">${tiles.map((o,i)=>`<button data-a="pick" data-i="${i}" ${can?'':'disabled'}>${SHAPE[i]}<span>${esc(o)}</span></button>`).join('')}</div>`:x.k==='card'&&can?`<div class="bet"><div class="seg three">${[200,500,1000].map((n,i)=>`<button data-a="stake" data-v="${i}" aria-pressed="${form.stake===i}">Bet ${n}</button>`).join('')}</div><div class="ans">${['Higher','Lower'].map((o,i)=>`<button data-a="pick" data-side="${i}" data-i="${i+2*form.stake}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i?'M12 22L2 11h6V2h8v9h6z':'M12 2l10 11h-6v9H8v-9H2z'}"/></svg><span>${o}</span></button>`).join('')}</div></div>`:'<div></div>'}
-  <div class="ctl ${me.host?'hostc':''}"><div class="ppl" id="pp"></div>${me.host?'<button class="go" data-a="reveal"></button>':''}</div></div>`;
+  <div class="ctl ${me.host?'hostc':''}"><div class="ppl" id="pp"></div>${me.host?'<button class="go" data-a="reveal"></button>':''}</div>${menu()}</div>`;
   showSong();
   if(x.k==='tune'){if(!first&&me.host)play(x.t)}
   else if(!first){tune([523,659,784]);if(me.host&&!mute)setTimeout(()=>say(x.who?`${s.q} ${x.who[0]}`:s.q),450)}
@@ -293,7 +322,7 @@ function reveal(first){
   const won=S.players.filter(p=>p.delta>0).map(p=>p.name);
   const body=x.k==='spot'?pair(x,s,1):x.k==='card'?cards(x)+box(s.ok?'Lower!':'Higher!'):x.k==='dare'?box(won.length?won.join(' and '):'Nobody this time',x.hum?'First to name that song':'The winner is'):x.who?box(x.kid.o[x.kid.ok],'It was')+`<div class="clues sm">${x.who.map(c=>`<div class="clue">${esc(c)}</div>`).join('')}</div>`:x.big?`<div class="row">${box(x.kid.o[x.kid.ok],esc(x.kid.q))}${box(x.big.o[x.big.ok],esc(x.big.q))}</div>`:box(x.kid.o[x.kid.ok]+(x.yr?`, ${x.yr}`:''),'The answer is');
   const note=!m?'':m.delta<0?`You lost ${-m.delta} points`:m.delta?`+${m.delta} points${x.k!=='dare'&&x.k!=='card'&&m.streak>1?`, ${m.streak} in a row`:''}`:x.k==='dare'?'':S.pick==null?'No answer that time':'Not this time';
-  app.innerHTML=`<div class="play rev">${top()}<div class="ask">${body}${x.k==='film'&&!x.who?board(x,1):''}<div class="note">${note}</div></div><div class="tbl"><div class="tms" id="tb"></div><ol class="lead" id="ld"></ol></div>${me.host?`<div class="ctl hostc"><button class="go" data-a="next">${S.q+1<S.total?'Next question':'Show the winners'}</button></div>`:''}</div>`;
+  app.innerHTML=`<div class="play rev">${top()}<div class="ask">${body}${x.k==='film'&&!x.who?board(x,1):''}<div class="note">${note}</div></div><div class="tbl"><div class="tms" id="tb"></div><ol class="lead" id="ld"></ol></div>${me.host?`<div class="ctl hostc"><button class="go" data-a="next">${S.q+1<S.total?'Next question':'Show the winners'}</button></div>`:''}${menu()}</div>`;
   ladder(!first);
   if(!first){if(!m||m.delta>0){tune([523,659,784,1047]);confetti(50)}else beep(180,.35)}
 }
@@ -307,14 +336,14 @@ function ladder(move){
 }
 function end(first){
   const T=S.teams?teams():0,tie=a=>a[1]&&(a[0].s??a[0].score)===(a[1].s??a[1].score),r=T?T.map(x=>({name:S.tn[x.t],avatar:ICON[x.t],score:x.s})):S.players;
-  app.innerHTML=`<div class="fin"><div class="win"><h1>${r[0]?tie(r)?"It's a draw!":`${esc(r[0].name)} ${T?'win':'wins'}!`:'All done!'}</h1><div class="pod">${[1,0,2].filter(i=>r[i]).map(i=>`<div style="height:${[100,78,60][i]}%;animation-delay:${[1.4,.7,0][i]}s"><span class="pa">${av(r[i].avatar)}</span>${esc(r[i].name)}<br>${r[i].score}</div>`).join('')}</div></div><div class="tbl"><ol class="lead" id="ld"></ol>${me.host?'<div class="keep" id="kp"></div>':''}<button class="cta" data-a="leave">${me.host?'Make another quiz':'Play again'}</button></div></div>`;
+  app.innerHTML=`<div class="fin"><div class="win"><h1>${r[0]?tie(r)?"It's a draw!":`${esc(r[0].name)} ${T?'win':'wins'}!`:'All done!'}</h1>${S.q>=0&&S.q+1<S.total?`<p class="early">Stopped at turn ${S.q+1} of ${S.total}</p>`:''}<div class="pod">${[1,0,2].filter(i=>r[i]).map(i=>`<div style="height:${[100,78,60][i]}%;animation-delay:${[1.4,.7,0][i]}s"><span class="pa">${av(r[i].avatar)}</span>${esc(r[i].name)}<br>${r[i].score}</div>`).join('')}</div></div><div class="tbl"><ol class="lead" id="ld"></ol>${me.host?'<div class="keep" id="kp"></div>'+(more?'<button class="cta" data-a="again">Play again, same players</button><button class="link" data-a="leave">Make another quiz</button>':'<button class="cta" data-a="leave">Make another quiz</button>'):me.token?(more?'<p class="hint">Another round? Stay on this screen and the host can start again.</p>':'')+'<button class="link" data-a="leave">Leave</button>':'<button class="link" data-a="leave">Stop showing the quiz</button>'}</div></div>`;
   ladder(false);record();$$('.plus').forEach(e=>e.textContent='');confetti(first?40:160);if(!first)tune([523,659,784,1047,1319]);
 }
 /* small updates that must not rebuild the screen */
 function live(){
   if(!S)return;const pp=$('#pp'),x=S.x;
-  if(pp){const dare=S.phase==='q'&&x.k==='dare',tap=me.host&&(S.phase==='lobby'||dare);
-    const one=p=>tap?`<button class="p" data-a="${dare?'win':rm?'kick':S.teams?'move':'none'}" data-p="${p.id}" ${dare?`aria-pressed="${win.has(p.id)}"`:''}><b>${av(p.avatar)}</b>${esc(p.name)}</button>`:chip(p,p.in?'in':'');
+  if(pp){const dare=S.phase==='q'&&x.k==='dare',tap=me.host&&(S.phase==='lobby'||dare||rm);
+    const one=p=>tap&&!(rm&&p.id===S.me)?`<button class="p" data-a="${rm?'kick':dare?'win':S.teams?'move':'none'}" data-p="${p.id}" ${dare&&!rm?`aria-pressed="${win.has(p.id)}"`:''}><b>${av(p.avatar)}</b>${esc(p.name)}</button>`:chip(p,p.in?'in':'');
     const h=S.phase==='lobby'&&S.teams?`<div class="cols">${S.tn.map((n,t)=>`<div style="--c:var(--t${t})"><strong>${ICON[t]} ${esc(n)}</strong>${S.players.filter(p=>p.team===t).map(one).join('')||'<span>Nobody yet</span>'}</div>`).join('')||'<p style="background:none">Waiting for teams to join</p>'}</div>`:S.players.map(one).join('')||'<span class="p">Nobody yet</span>';
     if(pp._h!==h){pp._h=h;pp.innerHTML=h;pp.querySelectorAll('.p').forEach(e=>e.style.animation=S.phase==='q'?'none':'')}
     pp.classList.toggle('wide',S.phase==='lobby'&&!!S.teams)}
@@ -329,7 +358,8 @@ function live(){
   else if(S.me)$$('[data-a=pick]').forEach(b=>{b.disabled=false;b.classList.remove('pick','dim')});
   const n=$('#nt');if(n)n.textContent=S.pick==null?'':x.k==='card'?`${[200,500,1000][S.pick>>1]} on ${S.pick%2?'lower':'higher'}!`:'Locked in!';
   const go=$('.go'),left=S.players.filter(p=>!p.in);
-  if(go){if(x.k==='dare'){go.textContent=win.size?'Give 500 points':x.hum?'Tap whoever got it':'Tap the winners';go.className='go '+(win.size?'hot':'wait')}
+  if(go){if(rm){go.textContent='Tap a name twice to remove them. Tap here when done';go.className='go wait'}
+    else if(x.k==='dare'){go.textContent=win.size?'Give 500 points':x.hum?'Tap whoever got it':'Tap the winners';go.className='go '+(win.size?'hot':'wait')}
     else{const all=S.players.length&&!left.length;go.className='go '+(all?'hot':'wait');go.textContent=all?'Everyone is in. Reveal the answer!':sure?`Sure? ${left.length} still thinking`:`Reveal the answer (${S.players.length-left.length} of ${S.players.length} in)`}}
   const pc=$('[data-a=piece]');if(pc)pc.disabled=x.who?S.gone>=5:S.gone>=12;
   bar();
@@ -339,11 +369,13 @@ const bar=()=>{const b=$('.bar i');if(!b||S?.phase!=='q')return;const x=S.x,t=(D
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');wake();if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
   const press=()=>b.parentElement.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));
+  /* true on the second tap; the first one only asks */
+  const twice=()=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent='Sure? Tap again';setTimeout(()=>{if(b.isConnected&&b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.t}},4000);return false};
   if(a==='past'){grab();past()}
   if(a==='home'){pastSeq++;home();scrollTo(0,0)}
   if(a==='bkout'){setBook('');past()}
-  if(a==='rec')record();
-  if(a==='rekey'){setBook('');record()}
+  if(a==='rec')record(true);
+  if(a==='rekey'){setBook('');record(true)}
   if(a==='del'){if(b.dataset.sure){b.disabled=true;rpc('qz_forget',{p_book:book,p_id:+b.dataset.id}).then(()=>past()).catch(x=>{b.disabled=false;fail(x)})}
     else{b.dataset.sure=1;b.textContent='Tap again to take it out for good';setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.sure;b.textContent='Take this one out'}},4000)}}
   if(a==='cfg'){grab();choices();scrollTo(0,0)}
@@ -367,7 +399,13 @@ document.addEventListener('click',e=>{
   if(a==='rm'){rm=!rm;b.textContent=rm?'Done removing':'Remove somebody';$('#pp')._h='';live()}
   if(a==='plays'){form.plays=v==='1';press();redo()}
   if(a==='watch'){const c=$('#cd').value.trim().toUpperCase();rpc('qz_state',{p_code:c}).then(s=>{if(!s)throw new Error('no_game');me={code:c,watch:1};keep();key='';pull()}).catch(fail)}
-  if(a==='leave'){if(me?.host&&S?.phase==='lobby')rpc('qz_host',{p_host:me.host,p_act:'end',p_q:S.q}).catch(()=>{});leave()}
+  if(a==='leave')quit();
+  if(a==='menu'){const m=$('#mn');if(m)m.hidden=!m.hidden;probe()}
+  if(a==='again'&&(!b.dataset.t||twice()))restart();
+  if(a==='endnow'&&twice())host('end');
+  if(a==='scrap'&&twice())scrap();
+  if(a==='quit'&&twice())quit();
+  if(a==='rmq'){rm=true;$('#mn').hidden=true;const p=$('#pp');if(p)p._h='';live()}
   if(a==='mute'){mute=!mute;b.textContent=mute?'Sound on':'Sound off';try{speechSynthesis.cancel()}catch{}}
   if(a==='say'){const s=side(),x=S.x;say(x.who?`${s.q} ${x.who.slice(0,shown()).join('. ')}. Is it ${s.o.join(', or ')}?`:s.q+(s.o?'. '+s.o.join('. Or, '):''))}
   if(a==='pick')answer(+b.dataset.i);
@@ -378,17 +416,18 @@ document.addEventListener('click',e=>{
   if(a==='kick'){if(b.dataset.sure)host('kick',[+b.dataset.p]);else{b.dataset.sure=1;b.lastChild.textContent='Tap again to remove'}}
   if(a==='win'){const p=+b.dataset.p;win.has(p)?win.delete(p):win.add(p);beep(660);live()}
   if(a==='reveal'){const all=S.players.every(p=>p.in);
-    if(S.x.k==='dare'){if(win.size)host('reveal',[...win])}
+    if(rm){rm=false;const p=$('#pp');if(p)p._h='';live()}
+    else if(S.x.k==='dare'){if(win.size)host('reveal',[...win])}
     else if(all||sure)host('reveal');else{sure=true;live();setTimeout(()=>{sure=false;if(S?.phase==='q')live()},4000)}}
 });
 document.addEventListener('submit',async e=>{e.preventDefault();wake();
-  if(e.target.id==='bf'||e.target.id==='kf'){const w=$('#bk').value.trim();if(!wordOK(w))return fail({message:'short_word'});setBook(w);return e.target.id==='bf'?past():record()}
+  if(e.target.id==='bf'||e.target.id==='kf'){const w=$('#bk').value.trim();if(!wordOK(w))return fail({message:'short_word'});setBook(w);return e.target.id==='bf'?past():record(true)}
   if(busy)return;grab();const team=H?form.teams:look?.teams,ns=(team?form.names:form.names.slice(0,1)).map(n=>n.trim()).filter(Boolean),nm=ns.length>1?ns.slice(0,-1).join(', ')+' & '+ns[ns.length-1]:ns[0]||'';
   if(!nm&&(!H||form.plays))return fail({message:'no_name'});
   if(!H&&form.grown===null){$('.err').textContent="Pick kids' or grown-ups' questions.";return}
   if(team&&(!H||form.plays)&&!form.team.trim())return fail({message:'no_team'});
   busy=true;try{
-    if(H){const r=await rpc('qz_create',{p_deck:deck(form.full),p_name:nm,p_avatar:form.av,p_plays:form.plays,p_teams:form.teams,p_team:form.team});me={code:r.code,host:r.host,token:r.token}}
+    if(H){const r=await rpc('qz_create',{p_deck:deck(form.full),p_name:nm,p_avatar:form.av,p_plays:form.plays,p_teams:form.teams,p_team:form.team});me={code:r.code,host:r.host,token:r.token,full:form.full}}
     else{const c=$('#cd').value.trim().toUpperCase();me={code:c,token:await rpc('qz_join',{p_code:c,p_name:nm,p_avatar:form.av,p_grown:form.grown,p_team:form.team})}}
     keep();key='';document.activeElement?.blur();await pull();tune([659,880]);
   }catch(x){if(x.message==='no_team'){lk='';peek()}fail(x)}finally{busy=false}});
@@ -400,7 +439,7 @@ addEventListener('pageshow',e=>{if(e.persisted)pull()});
 try{me=JSON.parse(localStorage[SAVE]||'null')}catch{}
 /* a new invite code beats an old saved seat */
 const inv=(location.hash.match(/^#([a-z]{4})$/i)||[])[1];if(inv&&me&&!H&&me.code!==inv.toUpperCase()){me=null;keep()}
-home();if(me)pull();
+home();if(me)pull();probe();
 setInterval(pull,1000);
 /* keep the list of teams on the join page up to date */
 setInterval(async()=>{if(me||H||!look?.teams||document.hidden||!$('#tl'))return;const c=lk;try{const s=await rpc('qz_state',{p_code:c});if(s&&lk===c&&$('#tl')&&s.tn.join('|')!==look.tn.join('|')){look=s;chips()}}catch{}},2000);
