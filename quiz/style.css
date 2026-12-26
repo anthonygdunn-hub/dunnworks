@@ -74,6 +74,25 @@ img.av{height:1.15em;width:1.15em;object-fit:cover;object-position:top;border-ra
 .avs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--sun);box-shadow:0 0 0 3px var(--ink)}
 .cdi{font-size:32px;text-align:center;letter-spacing:.2em;text-transform:uppercase}
 
+/* ---------- the host's choices ---------- */
+.more{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border-top:2px dashed #d8c39a;padding-top:14px}
+.more>div{flex:1 1 220px}
+.more p{font-size:.9em}
+.more button{background:#fff;box-shadow:0 4px 0 #d8c39a}
+.cfg{display:grid;gap:16px;width:100%;max-width:1100px;margin:auto}
+.cfg .card{display:grid;gap:16px}
+.cfg h2{font-size:clamp(26px,4vw,40px)}
+.hd{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;justify-content:space-between}
+.done{display:grid;gap:10px;justify-items:center;text-align:center}
+.done .cta{order:1}
+.done .link{order:2}
+.done #tot{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:#fff;box-shadow:none;padding:8px 14px;line-height:1.15}
+.chip[aria-pressed=true]{background:var(--sun);box-shadow:0 0 0 3px var(--ink)}
+.cfg fieldset{transition:opacity .3s}
+.cfg .dim{opacity:.45}
+
 /* ---------- waiting room ---------- */
 .lobby{display:grid;gap:16px;justify-items:center;text-align:center;margin:auto;width:100%;max-width:1240px}
 .lobby>div{display:grid;gap:14px;justify-items:center;width:100%}
@@ -118,6 +137,21 @@ img.av{height:1.15em;width:1.15em;object-fit:cover;object-position:top;border-ra
 .note{background:var(--deep);border-radius:14px;padding:8px 18px;font-weight:700;text-align:center;justify-self:center}
 .note:empty{display:none}
 
+/* guess who: a mystery figure and clue cards */
+.whoq{display:flex;gap:14px;align-items:center;justify-content:center;width:100%}
+.mys{width:clamp(70px,18vw,150px);height:clamp(70px,18vw,150px);flex:none;fill:var(--deep)}
+.mys text{fill:var(--sun)}
+.clues{display:grid;gap:8px;flex:1 1 0;max-width:520px}
+.clue{background:var(--paper);color:var(--ink);border-radius:14px;padding:9px 14px;font-weight:700;text-align:left;line-height:1.2;animation:pop .4s}
+.clue.hid{background:var(--deep);color:#fff;opacity:.55;animation:none}
+.clues.sm{flex:none;width:min(100%,460px)}
+.clues.sm .clue{font-size:.85em;padding:6px 12px;animation:none}
+.secret{max-width:560px}
+/* hum it: the secret song on the host's screen */
+.secret{background:var(--paper);color:var(--ink);border-radius:18px;padding:12px 22px;display:grid;gap:4px;justify-items:center;box-shadow:0 6px 0 var(--deep)}
+.secret small{font-weight:700}
+.secret .big{font-size:clamp(24px,4.4vw,44px)}
+
 /* jigsaw film picture */
 .board{width:min(100%,46vh);border-radius:18px;border:7px solid var(--sun);box-shadow:0 8px 0 var(--deep);overflow:hidden}
 .board svg{display:block;width:100%;height:auto}
@@ -140,7 +174,7 @@ img.av{height:1.15em;width:1.15em;object-fit:cover;object-position:top;border-ra
 .notes svg:nth-child(2){animation-delay:.2s}
 .notes svg:nth-child(3){animation-delay:.4s}
 .notes svg:nth-child(4){animation-delay:.6s}
-@keyframes hop{to{transform:translateY(-22px) rotate(8deg)}}
+@keyframes hop{from{transform:translateY(8px)}to{transform:translateY(-10px) rotate(8deg)}}
 
 /* play your cards right */
 .bet{display:grid;gap:12px}
@@ -207,6 +241,12 @@ img.av{height:1.15em;width:1.15em;object-fit:cover;object-position:top;border-ra
   .k-card [data-a=say]{display:none}
   .k-card .seg button{min-height:44px;padding:4px}
   .k-card .cd{flex-basis:72px}
+  /* guess who on a phone: the clue cards are the picture, and the answer screen keeps to the answer */
+  .mys,.clues.sm{display:none}
+  .clue{padding:6px 12px;font-size:16px}
+  .clues{gap:6px}
+  .chip{min-height:44px;padding:6px 12px;font-size:16px}
+  .cfg .card{gap:12px}
 }
 @media(max-width:380px){
   .lead li{grid-template-columns:22px 30px 1fr auto auto;gap:6px;padding:6px 10px;font-size:17px}
@@ -246,6 +286,9 @@ button.p{min-height:44px}
   .p b{font-size:16px}
   .board{width:min(100%,60vh)}
   .pic{width:min(46vw,60vh)}
+  .mys,.clues.sm{display:none}
+  .clues{grid-template-columns:1fr 1fr;max-width:none}
+  .clue{padding:5px 10px;font-size:15px}
 }
 
 /* ---------- tablets and anything bigger: fill the screen ---------- */
@@ -258,6 +301,15 @@ button.p{min-height:44px}
   .hero h1{font-size:clamp(44px,6vw,64px)}
   .hero p{font-size:22px}
   .opts{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:26px;padding:28px;align-items:start}
+  .opts .more{grid-column:1/-1}
+  .cfg .card{grid-template-columns:1fr 1fr;gap:16px 28px;padding:22px 28px}
+  .cfg .wide{grid-column:1/-1}
+  .chip{min-height:48px}
+  .done{grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:stretch;text-align:left;gap:10px 16px}
+  .done #why,.done #tot{grid-column:1/-1}
+  .done .cta,.done .link{order:0}
+  .done .link{justify-self:end}
+  .done .cta{width:auto;min-width:240px}
   .avs{gap:8px}
   .avs button{font-size:clamp(26px,2.9vw,36px);min-height:60px}
   .cdi{font-size:40px}
@@ -271,6 +323,8 @@ button.p{min-height:44px}
   .top{font-size:22px}
   .bar{height:18px}
   .board{width:min(100%,40vh)}
+  .k-who .rnd{display:block}
+  .clue{padding:11px 18px}
   .ans{gap:14px}
   .ans button{min-height:clamp(76px,12vh,132px);font-size:clamp(22px,2.6vw,32px);padding:10px 20px;border-radius:18px}
   .ctl{padding:14px;gap:12px;border-radius:22px}
@@ -296,7 +350,9 @@ button.p{min-height:44px}
   .setup{max-width:1240px;grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-areas:"hero opts" "act opts";gap:22px 34px;align-items:center}
   .hero{grid-area:hero;align-self:end}
   .opts{grid-area:opts}
-  .act{grid-area:act;align-self:start}
+  .setup>.act{grid-area:act;align-self:start}
+  .done{grid-template-columns:minmax(0,1fr) auto auto}
+  .done #tot{grid-column:auto}
   .hero .brand{flex-direction:column;text-align:center}
   .hero .shy{--s:min(34vh,24vw,300px)}
   .lobby{grid-template-areas:"a b" "d c";gap:18px 34px}

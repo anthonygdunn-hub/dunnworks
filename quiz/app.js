@@ -11,21 +11,51 @@ const SAVE=H?'qz-host':'qz-play';
 const rpc=async(fn,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(API+fn,{method:'POST',signal:c.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(new Error(j?.message||'net'),{api:!!j?.message});return j}finally{clearTimeout(t)}};
 const shuf=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const AV=[...(H?['shyla']:[]),'🦄','🦁','🦖','🐼','🐙','🦊','🐸','🚀','🐰','🐯','🐨','🐲'].slice(0,12);
-const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=6" alt="">':esc(a);
-const brand=(big)=>`<div class="brand ${big?'big':''}"><img class="shy" src="/quiz/shyla.svg?v=6" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
-const ROUND={card:['Play your cards right','Get it right to win your stake, get it wrong and you lose it'],all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],tune:['Name that tune','Listen to the host\'s iPad'],spot:['Spot the difference','Tap the thing that has changed'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners']};
+const av=a=>a==='shyla'?'<img class="av" src="/quiz/shyla.svg?v=7" alt="">':esc(a);
+const brand=(big)=>`<div class="brand ${big?'big':''}"><img class="shy" src="/quiz/shyla.svg?v=7" alt="Cartoon Shyla"><h1>Shyla's big quiz</h1></div>`;
+const ROUND={card:['Play your cards right','Get it right to win your stake, get it wrong and you lose it'],all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],tune:['Name that tune','Listen to the host\'s iPad'],spot:['Spot the difference','Tap the thing that has changed'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners'],who:['Guess who','The fewer clues you need, the more you score'],hum:['Hum it','Shout the song as soon as you know it']};
+const kindOf=x=>x.who?'who':x.hum?'hum':x.k;
 const SKY=[['#3b1d5e','#7b3f98','#24103d'],['#ff8a3c','#ffd36b','#a8481b'],['#7cc6e8','#dff3d0','#3e8a45'],['#4fb0ef','#d3f0ff','#e2a94b'],['#5a86c9','#dfeaff','#f4f8ff']];
 const SHAPE=['<path d="M12 1l3.300 7 7.700.900-5.700 5.200 1.600 7.600L12 18l-6.900 3.700 1.600-7.600L1 8.900 8.700 8z"/>','<path d="M12 22C3 15 1 11 1 7.500A5.500 5.500 0 0 1 12 5a5.500 5.500 0 0 1 11 2.500C23 11 21 15 12 22z"/>','<path d="M15 1a11 11 0 1 0 8 15A9 9 0 0 1 15 1z"/>','<path d="M14 1L3 14h7l-2 9L21 9h-8z"/>'].map(p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 
 /* deck */
 const ask=([q,g,...b])=>{const o=shuf([g,...b]);return{q,o,ok:o.indexOf(g)}};
-/* remember what's been asked on this device so a rematch gets fresh questions */
-const fresh=(name,list,n)=>{let used=[];try{used=JSON.parse(localStorage['qz-used-'+name]||'[]')}catch{}const id=x=>Array.isArray(x)?x[0]:x;let pool=list.filter(x=>!used.includes(id(x)));if(pool.length<n){used=[];pool=list}const out=shuf(pool).slice(0,n);try{localStorage['qz-used-'+name]=JSON.stringify([...used,...out.map(id)])}catch{}return out};
+/* ---------- what goes into the quiz: the host chooses, and this device remembers for next time ---------- */
+const TOPIC=[['film','Films'],['tv','TV'],['sport','Sport'],['music','Music']],MUSIC=[['pop','Pop'],['disney','Disney songs'],['xmas','Christmas songs']],
+  WHO=[['char','Film and TV characters'],['sport','Sports stars'],['music','Music stars'],['animal','Animals']],
+  RND=[['all','Kids know best'],['duel','Kids v grown-ups'],['film','Guess the film'],['who','Guess who'],['tune','Name that tune (carols)'],['hum','Hum it'],['spot','Spot the difference'],['dare','Silly challenges'],['card','Play your cards right']],
+  BAND=[['old','Before 2000',0,1999],['mid','2000 to 2015',2000,2015],['new','2016 to now',2016,9999]],
+  DECADE=[['d80','80s and before',0,1989],['d90','90s',1990,1999],['d00','2000s',2000,2009],['d10','2010s',2010,2019],['d20','2020s',2020,9999]];
+const CFG0=()=>({topics:TOPIC.map(x=>x[0]),music:MUSIC.map(x=>x[0]),who:WHO.map(x=>x[0]),rounds:RND.map(x=>x[0]),mode:'band',when:[]});
+let cfg=CFG0();
+try{const c=JSON.parse(localStorage['qz-cfg']||'null')||{},ok=(k,T,min)=>{const v=Array.isArray(c[k])?c[k].filter(i=>T.some(x=>x[0]===i)):null;if(v&&v.length>=min)cfg[k]=v};
+  if(c.mode==='decade')cfg.mode='decade';ok('topics',TOPIC,1);ok('music',MUSIC,1);ok('who',WHO,1);ok('rounds',RND,1);ok('when',cfg.mode==='band'?BAND:DECADE,0)}catch{}
+const keepCfg=()=>{try{localStorage['qz-cfg']=JSON.stringify(cfg)}catch{}};
+/* a year of 0 means the question is not from any particular time, so it always fits */
+const inWhen=y=>!cfg.when.length||!y||(cfg.mode==='band'?BAND:DECADE).some(r=>cfg.when.includes(r[0])&&y>=r[2]&&y<=r[3]);
+const topicOn=t=>cfg.topics.includes(t)||(cfg.topics.includes('music')&&cfg.music.includes(t));
+/* pick n things. Ones that fit the host's choices come first, then near misses. Within each, ones this device
+   has not asked before come first, then the ones it asked longest ago, so a rematch gets new questions */
+const pick=(name,tiers,n,id)=>{let used=[];try{used=JSON.parse(localStorage['qz-used-'+name]||'[]')}catch{}
+  const out=[],has=x=>out.some(y=>id(y)===id(x));
+  for(const t of tiers){for(const x of shuf(t)){if(out.length>=n)break;if(!has(x)&&!used.includes(id(x)))out.push(x)}
+    for(const x of t.filter(x=>used.includes(id(x))).sort((a,b)=>used.indexOf(id(a))-used.indexOf(id(b)))){if(out.length>=n)break;if(!has(x))out.push(x)}}
+  try{localStorage['qz-used-'+name]=JSON.stringify([...used.filter(u=>!out.some(x=>id(x)===u)),...out.map(id)].slice(-400))}catch{}
+  return out};
+const tiers=(list,ons,yr)=>[...ons.flatMap(on=>[list.filter(x=>on(x)&&inWhen(yr(x))),list.filter(on)]),list.filter(x=>inWhen(yr(x))),list];
+const anyMusic=x=>cfg.topics.includes('music')&&MUSIC.some(m=>m[0]===x[0]);
+const others=(ts,x,id)=>{const o=[];for(const t of ts)for(const y of shuf(t)){if(o.length>=3)break;if(id(y)!==id(x)&&!o.includes(id(y)))o.push(id(y))}return o};
+/* how many turns of each round. Rounds that are switched off give their turns to the ones left on */
+const plan=full=>{const f=full?1:0,B={all:[2,5],duel:[2,4],film:[2,3],who:[2,3],tune:[1,2],hum:[1,2],spot:[1,2],dare:[1,2],card:[3,5]},CAP={all:[6,12],duel:[4,8],film:[3,6],who:[3,6],tune:[2,4],hum:[2,4],spot:[2,4],dare:[2,4]},n={};let tot=0;
+  for(const k of cfg.rounds){n[k]=B[k][f];tot+=n[k]}
+  const grow=['all','duel','who','film','spot','hum','dare','tune'].filter(k=>cfg.rounds.includes(k));
+  for(let i=0;tot<(full?28:15)&&grow.some(k=>n[k]<CAP[k][f]);i++){const k=grow[i%grow.length];if(n[k]<CAP[k][f]){n[k]++;tot++}}
+  return{n,tot}};
 const RANK=n=>({11:'jack',12:'queen',13:'king',14:'ace'})[n]||n;
 /* suits are drawn, not typed: some phones turn the typed ones into their own emoji */
 const SUIT=['<path d="M12 2C8 7 3 10 3 14.5A4.5 4.5 0 0 0 11 17.3C11 19.5 10 21 8.5 22h7C14 21 13 19.5 13 17.3A4.5 4.5 0 0 0 21 14.5C21 10 16 7 12 2z"/>','<path d="M12 21.5C5 15.5 2.5 12 2.5 8a5 5 0 0 1 9.5-2.2A5 5 0 0 1 21.5 8c0 4-2.5 7.5-9.5 13.5z"/>','<path d="M12 2l7.5 10L12 22 4.5 12z"/>','<circle cx="12" cy="7" r="4.8"/><circle cx="6.5" cy="14.5" r="4.8"/><circle cx="17.5" cy="14.5" r="4.8"/><circle cx="12" cy="12.5" r="2.5"/><path d="M12 11c0 5.5-1 9-3.5 11h7C13 20 12 16.5 12 11z"/>'].map(p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 const card=([n,s],x='')=>`<div class="cd ${s===1||s===2?'red':''} ${x}" role="img" aria-label="${RANK(n)} of ${['spades','hearts','diamonds','clubs'][s]}"><b>${n>10?'JQKA'[n-11]:n}</b>${SUIT[s]}</div>`;
-const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=6" alt=""></div>').join('')}</div>`};
+const cards=x=>{const up=[...x.row,...(x.next?[x.next]:[])];return `<div class="cds">${up.map((c,i)=>card(c,x.next&&i===up.length-1?'flip':i===up.length-1?'now':'')).join('')}${Array(Math.max(0,x.of-up.length)).fill('<div class="cd back"><img src="/quiz/shyla.svg?v=7" alt=""></div>').join('')}</div>`};
 /* nine things on a 3 by 3 grid; the second picture changes one of them */
 const spot=()=>{
   const fl=shuf(D.spot.filter(x=>D.flip.includes(x[0]))).slice(0,3),its=shuf([...fl,...shuf(D.spot.filter(x=>!fl.includes(x))).slice(0,6)]);
@@ -39,21 +69,26 @@ const pair=(x,s,ring)=>{
   return `<div class="pair">${pic(0)}${pic(1)}</div>`;
 };
 const deck=full=>{
-  const [a,f,d,c,m]=full?[5,2,4,3,3]:[2,1,2,1,2];
-  const kids=fresh('kids',D.kids,a+d),big=fresh('big',D.big,d);
-  const pic=(x,list,era)=>({k:'film',era,yr:x[1],e:x[2],sky:x[3],order:shuf([...Array(12).keys()]),kid:ask([era?'Which 90s film is this?':'Which newer film is this?',x[0],...shuf(list.filter(y=>y!==x)).slice(0,3).map(y=>y[0])])});
-  const o=fresh('old',D.old,f),n=fresh('now',D.now,f),dare=fresh('dare',D.dare,c).map(q=>({k:'dare',kid:{q}}));
-  const out=kids.slice(0,a).map(x=>({k:'all',kid:ask(x)}));
-  if(dare[1])out.push(dare[1]);
-  o.forEach((x,i)=>out.push(pic(n[i],D.now,0),pic(x,D.old,1)));
-  fresh('tune',D.tunes,m).forEach(t=>{out.push({k:'tune',t:D.tunes.indexOf(t),kid:ask(['What is this Christmas tune?',t[0],...shuf(D.tunes.filter(y=>y!==t)).slice(0,3).map(y=>y[0])])});out.push(spot())});
-  if(dare[2])out.push(dare[2]);
-  big.forEach((x,i)=>out.push({k:'duel',kid:ask(kids[a+i]),big:ask(x)}));
-  out.push(dare[0]);
+  const {n}=plan(full),c=k=>n[k]||0,qid=x=>x[2];
+  const on=[x=>topicOn(x[0]),anyMusic],kq=shuf(pick('kids',tiers(D.kids,on,x=>x[1]),c('all')+c('duel'),qid)),bq=pick('big',tiers(D.big,on,x=>x[1]),c('duel'),qid);
+  const all=kq.slice(0,c('all')).map(x=>({k:'all',kid:ask(x.slice(2))}));
+  const duel=bq.map((x,i)=>({k:'duel',kid:ask(kq[c('all')+i].slice(2)),big:ask(x.slice(2))}));
+  const ft=tiers(D.films,[],x=>x[1]);
+  const film=pick('film',ft,c('film'),x=>x[0]).map(x=>({k:'film',yr:x[1],e:x[2],sky:x[3],order:shuf([...Array(12).keys()]),kid:ask(['Which film is this?',x[0],...others(ft,x,y=>y[0])])}));
+  /* guess who rides on the film round's rules: each extra clue costs points, just as each jigsaw piece does.
+     The picture bits (e, sky, order) are only there so a phone still showing an older copy of this page can carry on */
+  const who=pick('who',tiers(D.who,[x=>cfg.who.includes(x[0])],x=>x[1]),c('who'),x=>x[2]).map(x=>({k:'film',who:x.slice(3,7),e:'❓👤❓👤',sky:0,order:[...Array(12).keys()],kid:ask(['Who am I?',x[2],...others([D.who.filter(y=>y[0]===x[0]),D.who],x,y=>y[2])])}));
+  const tunes=pick('tune',[D.tunes],c('tune'),x=>x[0]).map(t=>({k:'tune',t:D.tunes.indexOf(t),kid:ask(['What is this Christmas tune?',t[0],...others([D.tunes],t,y=>y[0])])}));
+  /* hum it is a silly challenge with a secret: three songs to choose from, shown only on the host's screen */
+  const st=tiers(D.songs,[x=>cfg.music.includes(x[0])],x=>x[1]);
+  const hs=shuf(pick('hum',st,3*c('hum'),x=>x[2])),hum=[...Array(c('hum'))].map((_,i)=>({k:'dare',hum:hs.slice(3*i,3*i+3).map(x=>[x[2],x[3]]),kid:{q:'Hum it! Somebody hums the secret song. The first to shout its name wins.'}}));
+  const spots=[...Array(c('spot'))].map(()=>spot()),dare=pick('dare',[D.dare],c('dare'),x=>x).map(q=>({k:'dare',kid:{q}}));
+  const half=Math.ceil(all.length/2),mix=[];for(let i=0;i<Math.max(tunes.length,spots.length);i++){if(tunes[i])mix.push(tunes[i]);if(spots[i])mix.push(spots[i])}
+  const out=[...all.slice(0,half),...film,...dare.slice(0,1),...who,...mix,...hum.slice(0,1),...all.slice(half),...dare.slice(1,2),...duel,...hum.slice(1),...dare.slice(2)];
   /* finale: a run of cards, never two the same number in a row */
-  const pack=shuf([...Array(52).keys()].map(i=>[i%13+2,Math.floor(i/13)])),run=[pack.pop()];
-  while(run.length<=(full?5:3)){const i=pack.findIndex(c=>c[0]!==run[run.length-1][0]);run.push(pack.splice(i,1)[0])}
-  for(let i=1;i<run.length;i++)out.push({k:'card',of:run.length,row:run.slice(0,i),next:run[i],kid:{q:`Is the next card higher or lower than the ${RANK(run[i-1][0])}?`,ok:run[i][0]>run[i-1][0]?0:1}});
+  if(c('card')){const pack=shuf([...Array(52).keys()].map(i=>[i%13+2,Math.floor(i/13)])),run=[pack.pop()];
+    while(run.length<=c('card')){const i=pack.findIndex(z=>z[0]!==run[run.length-1][0]);run.push(pack.splice(i,1)[0])}
+    for(let i=1;i<run.length;i++)out.push({k:'card',of:run.length,row:run.slice(0,i),next:run[i],kid:{q:`Is the next card higher or lower than the ${RANK(run[i-1][0])}?`,ok:run[i][0]>run[i-1][0]?0:1}})}
   return out;
 };
 /* jigsaw picture */
@@ -113,6 +148,29 @@ let look=null,lk='';
 /* as soon as the code is typed, find out if it's a team game */
 const peek=async()=>{const e=$('#cd');if(!e||H)return;const c=e.value.trim().toUpperCase();if(c===lk)return;lk=c;if(c.length!==4){if(look){look=null;redo()}return}
   try{const s=await rpc('qz_state',{p_code:c});if(lk!==c||!$('#cd'))return;look=s;redo();if(!s)fail({message:'no_game'});else $('.err').textContent=''}catch{lk=''}};
+/* the host's choices: topics, dates, rounds, who to guess and kinds of music */
+const list=(T,ids)=>{const a=T.filter(x=>ids.includes(x[0])).map(x=>x[1]);return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||''};
+const sum=()=>`${list(TOPIC,cfg.topics)}. ${cfg.when.length?list(cfg.mode==='band'?BAND:DECADE,cfg.when):'Any time'}. ${cfg.rounds.length===RND.length?'Every round':cfg.rounds.length===1?'1 round':cfg.rounds.length+' rounds'}.`;
+const totLine=()=>`That makes a quick quiz of ${plan(false).tot} turns, or a big one of ${plan(true).tot}.${cfg.when.length?' If there is not enough from the dates you picked, the quiz tops up from other years.':''}`;
+function choices(){
+  const chips=(k,T)=>`<div class="chips">${T.map(x=>`<button type="button" class="chip" data-a="tog" data-k="${k}" data-v="${x[0]}" aria-pressed="${cfg[k].includes(x[0])}">${x[1]}</button>`).join('')}</div>`;
+  app.innerHTML=`<div class="cfg"><div class="card"><div class="hd wide"><h2>What's in the quiz?</h2><p>Tap to switch things on or off. Yellow means it's in.</p></div>
+  <fieldset>Topics for the questions${chips('topics',TOPIC)}</fieldset>
+  <fieldset id="fm">Kinds of music, for music questions and Hum it${chips('music',MUSIC)}</fieldset>
+  <fieldset class="wide">From when?<div class="chips"><button type="button" class="chip" data-a="any" aria-pressed="${!cfg.when.length}">Any time</button>${(cfg.mode==='band'?BAND:DECADE).map(x=>`<button type="button" class="chip" data-a="tog" data-k="when" data-v="${x[0]}" aria-pressed="${cfg.when.includes(x[0])}">${x[1]}</button>`).join('')}<button type="button" class="link" data-a="mode">${cfg.mode==='band'?'Pick by decade instead':'Pick by era instead'}</button></div></fieldset>
+  <fieldset class="wide">Rounds${chips('rounds',RND)}</fieldset>
+  <fieldset class="wide" id="fw">Guess who can be${chips('who',WHO)}</fieldset>
+  </div><div class="done"><p class="err" role="alert" id="why"></p><p id="tot"></p><button type="button" class="link" data-a="cfgall">Put everything back in</button><button type="button" class="cta" data-a="cfgdone">Done</button></div></div>`;
+  cfgLive();
+}
+/* after a tap on the choices screen: new turn counts, and choices that no longer matter go faint */
+function cfgLive(){
+  const t=$('#tot');if(!t)return;t.textContent=totLine();
+  $('[data-a=any]').setAttribute('aria-pressed',!cfg.when.length);
+  $$('[data-k=when]').forEach(z=>z.setAttribute('aria-pressed',cfg.when.includes(z.dataset.v)));
+  $('#fm').classList.toggle('dim',!cfg.topics.includes('music')&&!cfg.rounds.includes('hum'));
+  $('#fw').classList.toggle('dim',!cfg.rounds.includes('who'));
+}
 function home(){
   look=null;lk='';
   const pre=(location.hash.match(/^#([a-z]{4})$/i)||[])[1]||'';
@@ -121,8 +179,9 @@ function home(){
   <div class="card opts"><div class="g">
     <fieldset>Is the host playing too?${seg('plays',[[1,'Yes, I want points'],[0,'No, just hosting']],+form.plays)}</fieldset>
     <fieldset>Teams?${seg('teams',[[0,'No teams'],[1,'Yes, teams']],form.teams?1:0)}</fieldset>
-    <fieldset>How long?${seg('full',[[0,'Quick, 14 turns'],[1,'Big one, 27 turns']],+form.full)}</fieldset>
-  </div><div class="g" id="me">${meBox()}</div></div>
+    <fieldset>How long?${seg('full',[[0,`Quick, ${plan(false).tot} turns`],[1,`Big one, ${plan(true).tot} turns`]],+form.full)}</fieldset>
+  </div><div class="g" id="me">${meBox()}</div>
+  <div class="more"><div><strong>What's in the quiz?</strong><p>${esc(sum())}</p></div><button type="button" class="alt" data-a="cfg">Change what's in it</button></div></div>
   <div class="act"><p class="err" role="alert"></p><button class="cta">Make my quiz</button></div></form>`
   :`<form class="setup" id="jf" novalidate><div class="hero">${brand()}<p>Ask the host for the four-letter code.</p></div>
   <div class="card opts"><div class="g">
@@ -170,25 +229,32 @@ function lobby(){
 const top=()=>{const m=mine();return `<div class="top"><span>${S.q+1} of ${S.total}</span><span>${m?`${m.score} points`:`Code ${esc(me.code)}`}</span><span class="row" style="flex-wrap:nowrap;gap:0"><button class="link" data-a="mute">${mute?'Sound on':'Sound off'}</button></span></div>`};
 /* music notes, drawn so they look the same everywhere */
 const TUNEPIC=`<div class="notes" aria-hidden="true">${[0,1,0,1].map(i=>`<svg viewBox="0 0 24 24"><path d="${i?'M8 5l12-2.5v13a3.5 3.5 0 1 1-2-3.16V6.9l-8 1.7v9.9a3.5 3.5 0 1 1-2-3.16z':'M10 3h2c.5 3 5 4 5 9-1.5-2.5-3-3.5-5-4v10a4 4 0 1 1-2-3.46z'}"/></svg>`).join('')}</div>`;
+/* guess who: a mystery figure and four clue cards that turn over one at a time */
+const whoBox=x=>`<div class="whoq"><svg class="mys" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="34" r="22"/><path d="M10 100c0-24 17-38 40-38s40 14 40 38z"/><text x="50" y="46" text-anchor="middle" font-size="34" font-weight="700" font-family="Arial,Helvetica,sans-serif">?</text></svg><div class="clues">${x.who.map((c,i)=>`<div class="clue hid">Clue ${i+1}</div>`).join('')}</div></div>`;
+const shown=()=>Math.max(1,Math.min(4,S.gone-1));
+/* hum it: the host's screen shows one of three secret songs */
+let hi=0;
+const showSong=()=>{const e=$('#sg'),h=S&&S.x&&S.x.hum;if(e&&h&&h.length){const s=h[hi%h.length];e.textContent=s[0]+(s[1]?` (${s[1]})`:'')}};
 function question(first){
-  const x=S.x,s=side(),r=ROUND[x.k],tiles=s.o,can=!!S.me;
-  const pic=x.k==='film'?board(x):x.k==='spot'?pair(x,s):x.k==='card'?cards(x):x.k==='tune'?TUNEPIC:'';
+  const x=S.x,s=side(),r=ROUND[kindOf(x)],tiles=s.o,can=!!S.me;hi=0;
+  const pic=x.who?whoBox(x):x.k==='film'?board(x):x.k==='spot'?pair(x,s):x.k==='card'?cards(x):x.k==='tune'?TUNEPIC:x.hum?(me.host?'<div class="secret"><small>Secret song. Only this screen shows it, so hum it or whisper it to your hummer!</small><div class="big" id="sg"></div></div>':TUNEPIC):'';
   /* the host's extra button sits with the picture it changes */
-  const extra=!me.host?'':x.k==='film'?'<button class="alt" data-a="piece">Take a piece away</button>':x.k==='tune'?'<button class="alt" data-a="tune">Play it again</button>':'';
-  app.innerHTML=`<div class="play k-${x.k} ${can?'can':'tv'}">${top()}<div class="bar"><i></i></div>
+  const extra=!me.host?'':x.who?'<button class="alt" data-a="piece">Another clue</button>':x.k==='film'?'<button class="alt" data-a="piece">Take a piece away</button>':x.k==='tune'?'<button class="alt" data-a="tune">Play it again</button>':x.hum?'<button class="alt" data-a="song">Different song</button>':'';
+  app.innerHTML=`<div class="play k-${x.k} ${x.who?'k-who':''} ${x.hum?'k-hum':''} ${can?'can':'tv'}">${top()}<div class="bar"><i></i></div>
   <div class="ask"><p class="rnd">${r[0]}: ${r[1][0].toLowerCase()+r[1].slice(1)}</p><h2>${esc(s.q)}</h2>${pic}${x.big&&x.big.o&&!can?`<p><b>Grown-ups:</b> ${esc(x.big.q)}</p>`:''}<div class="row">${extra}${canSay?'<button class="alt" data-a="say">Read it to me</button>':''}<div class="note" id="nt" role="status"></div></div></div>
   ${tiles?`<div class="ans">${tiles.map((o,i)=>`<button data-a="pick" data-i="${i}" ${can?'':'disabled'}>${SHAPE[i]}<span>${esc(o)}</span></button>`).join('')}</div>`:x.k==='card'&&can?`<div class="bet"><div class="seg three">${[200,500,1000].map((n,i)=>`<button data-a="stake" data-v="${i}" aria-pressed="${form.stake===i}">Bet ${n}</button>`).join('')}</div><div class="ans">${['Higher','Lower'].map((o,i)=>`<button data-a="pick" data-side="${i}" data-i="${i+2*form.stake}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i?'M12 22L2 11h6V2h8v9h6z':'M12 2l10 11h-6v9H8v-9H2z'}"/></svg><span>${o}</span></button>`).join('')}</div></div>`:'<div></div>'}
   <div class="ctl ${me.host?'hostc':''}"><div class="ppl" id="pp"></div>${me.host?'<button class="go" data-a="reveal"></button>':''}</div></div>`;
+  showSong();
   if(x.k==='tune'){if(!first&&me.host)play(x.t)}
-  else if(!first){tune([523,659,784]);if(me.host&&!mute)setTimeout(()=>say(s.q),450)}
+  else if(!first){tune([523,659,784]);if(me.host&&!mute)setTimeout(()=>say(x.who?`${s.q} ${x.who[0]}`:s.q),450)}
 }
 function reveal(first){
   const x=S.x,m=mine(),s=side();
   const box=(t,l)=>`<div class="right">${l?`<small>${l}</small>`:''}<div class="big">${esc(t)}</div></div>`;
   const won=S.players.filter(p=>p.delta>0).map(p=>p.name);
-  const body=x.k==='spot'?pair(x,s,1):x.k==='card'?cards(x)+box(s.ok?'Lower!':'Higher!'):x.k==='dare'?box(won.length?won.join(' and '):'Nobody this time','The winner is'):x.big?`<div class="row">${box(x.kid.o[x.kid.ok],esc(x.kid.q))}${box(x.big.o[x.big.ok],esc(x.big.q))}</div>`:box(x.kid.o[x.kid.ok]+(x.yr?`, ${x.yr}`:''),'The answer is');
+  const body=x.k==='spot'?pair(x,s,1):x.k==='card'?cards(x)+box(s.ok?'Lower!':'Higher!'):x.k==='dare'?box(won.length?won.join(' and '):'Nobody this time',x.hum?'First to name that song':'The winner is'):x.who?box(x.kid.o[x.kid.ok],'It was')+`<div class="clues sm">${x.who.map(c=>`<div class="clue">${esc(c)}</div>`).join('')}</div>`:x.big?`<div class="row">${box(x.kid.o[x.kid.ok],esc(x.kid.q))}${box(x.big.o[x.big.ok],esc(x.big.q))}</div>`:box(x.kid.o[x.kid.ok]+(x.yr?`, ${x.yr}`:''),'The answer is');
   const note=!m?'':m.delta<0?`You lost ${-m.delta} points`:m.delta?`+${m.delta} points${x.k!=='dare'&&x.k!=='card'&&m.streak>1?`, ${m.streak} in a row`:''}`:x.k==='dare'?'':S.pick==null?'No answer that time':'Not this time';
-  app.innerHTML=`<div class="play rev">${top()}<div class="ask">${body}${x.k==='film'?board(x,1):''}<div class="note">${note}</div></div><div class="tbl"><div class="tms" id="tb"></div><ol class="lead" id="ld"></ol></div>${me.host?`<div class="ctl hostc"><button class="go" data-a="next">${S.q+1<S.total?'Next question':'Show the winners'}</button></div>`:''}</div>`;
+  app.innerHTML=`<div class="play rev">${top()}<div class="ask">${body}${x.k==='film'&&!x.who?board(x,1):''}<div class="note">${note}</div></div><div class="tbl"><div class="tms" id="tb"></div><ol class="lead" id="ld"></ol></div>${me.host?`<div class="ctl hostc"><button class="go" data-a="next">${S.q+1<S.total?'Next question':'Show the winners'}</button></div>`:''}</div>`;
   ladder(!first);
   if(!first){if(!m||m.delta>0){tune([523,659,784,1047]);confetti(50)}else beep(180,.35)}
 }
@@ -216,21 +282,32 @@ function live(){
   const mv=$('#mv');if(mv)mv.hidden=!(S.teams&&S.tn.length>1);
   if(S.phase!=='q')return;
   $$('[data-a=stake]').forEach(b=>b.disabled=S.pick!=null);
-  if(x.k==='film')x.order.slice(0,S.gone).forEach(n=>$(`[data-n="${n}"]`)?.classList.add('off'));
+  if(x.who){const n=shown();$$('.clue').forEach((e,i)=>{if(i<n&&e.classList.contains('hid')){e.classList.remove('hid');e.textContent=x.who[i]}})}
+  else if(x.k==='film')x.order.slice(0,S.gone).forEach(n=>$(`[data-n="${n}"]`)?.classList.add('off'));
   if(S.pick!=null)$$('[data-a=pick]').forEach(b=>{const i=+b.dataset.i;b.disabled=true;b.classList.toggle('pick',i===S.pick);b.classList.toggle('dim',i!==S.pick)});
   else if(S.me)$$('[data-a=pick]').forEach(b=>{b.disabled=false;b.classList.remove('pick','dim')});
   const n=$('#nt');if(n)n.textContent=S.pick==null?'':x.k==='card'?`${[200,500,1000][S.pick>>1]} on ${S.pick%2?'lower':'higher'}!`:'Locked in!';
   const go=$('.go'),left=S.players.filter(p=>!p.in);
-  if(go){if(x.k==='dare'){go.textContent=win.size?'Give 500 points':'Tap the winners';go.className='go '+(win.size?'hot':'wait')}
+  if(go){if(x.k==='dare'){go.textContent=win.size?'Give 500 points':x.hum?'Tap whoever got it':'Tap the winners';go.className='go '+(win.size?'hot':'wait')}
     else{const all=S.players.length&&!left.length;go.className='go '+(all?'hot':'wait');go.textContent=all?'Everyone is in. Reveal the answer!':sure?`Sure? ${left.length} still thinking`:`Reveal the answer (${S.players.length-left.length} of ${S.players.length} in)`}}
-  const pc=$('[data-a=piece]');if(pc)pc.disabled=S.gone>=12;
+  const pc=$('[data-a=piece]');if(pc)pc.disabled=x.who?S.gone>=5:S.gone>=12;
   bar();
 }
-const bar=()=>{const b=$('.bar i');if(!b||S?.phase!=='q')return;const x=S.x,t=(Date.now()-at)/1000;b.style.transform=`scaleX(${x.k==='dare'||x.k==='card'?1:x.k==='film'?1-S.gone/12:Math.max(0,1-t/(mine()?.grown&&x.k!=='tune'?25:45))})`};
+const bar=()=>{const b=$('.bar i');if(!b||S?.phase!=='q')return;const x=S.x,t=(Date.now()-at)/1000;b.style.transform=`scaleX(${x.k==='dare'||x.k==='card'?1:x.who?1-(shown()-1)/4:x.k==='film'?1-S.gone/12:Math.max(0,1-t/(mine()?.grown&&x.k!=='tune'?25:45))})`};
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');wake();if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
   const press=()=>b.parentElement.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));
+  if(a==='cfg'){grab();choices();scrollTo(0,0)}
+  if(a==='cfgdone'){home();scrollTo(0,0)}
+  if(a==='cfgall'){cfg=CFG0();keepCfg();choices();beep(660,.06)}
+  if(a==='any'){cfg.when=[];keepCfg();cfgLive();beep(660,.06)}
+  if(a==='mode'){cfg.mode=cfg.mode==='band'?'decade':'band';cfg.when=[];keepCfg();choices()}
+  /* the last topic, round, kind of music or kind of person cannot be switched off: the button shakes and says why */
+  if(a==='tog'){const k=b.dataset.k,L=cfg[k],i=L.indexOf(v),w=$('#why');
+    if(i<0)L.push(v);else if(L.length>1||k==='when')L.splice(i,1);
+    else{try{b.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240})}catch{}w.textContent='Keep at least one of those switched on.';beep(180,.2);return}
+    w.textContent='';keepCfg();b.setAttribute('aria-pressed',i<0);cfgLive();beep(i<0?660:440,.06)}
   if(a==='av'){form.av=v;press()}
   if(a==='grown'){form.grown=v==='1';press()}
   if(a==='full'){form.full=v==='1';press()}
@@ -244,10 +321,11 @@ document.addEventListener('click',e=>{
   if(a==='watch'){const c=$('#cd').value.trim().toUpperCase();rpc('qz_state',{p_code:c}).then(s=>{if(!s)throw new Error('no_game');me={code:c,watch:1};keep();key='';pull()}).catch(fail)}
   if(a==='leave'){if(me?.host&&S?.phase==='lobby')rpc('qz_host',{p_host:me.host,p_act:'end',p_q:S.q}).catch(()=>{});leave()}
   if(a==='mute'){mute=!mute;b.textContent=mute?'Sound on':'Sound off';try{speechSynthesis.cancel()}catch{}}
-  if(a==='say'){const s=side();say(s.q+(s.o?'. '+s.o.join('. Or, '):''))}
+  if(a==='say'){const s=side(),x=S.x;say(x.who?`${s.q} ${x.who.slice(0,shown()).join('. ')}. Is it ${s.o.join(', or ')}?`:s.q+(s.o?'. '+s.o.join('. Or, '):''))}
   if(a==='pick')answer(+b.dataset.i);
   if(a==='next')host('next');
-  if(a==='piece'){beep(500);host('piece')}
+  if(a==='piece'){beep(500);const w=S.x.who;if(w&&!mute&&w[shown()])say(w[shown()]);host('piece')}
+  if(a==='song'){hi++;showSong();beep(600)}
   if(a==='tune')play(S.x.t);
   if(a==='kick'){if(b.dataset.sure)host('kick',[+b.dataset.p]);else{b.dataset.sure=1;b.lastChild.textContent='Tap again to remove'}}
   if(a==='win'){const p=+b.dataset.p;win.has(p)?win.delete(p):win.add(p);beep(660);live()}
