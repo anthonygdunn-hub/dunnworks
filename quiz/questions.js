@@ -53,5 +53,24 @@ big: [
 /* title, year, picture clue, background */
 old: [["Beauty and the Beast",1991,"🌹🕯️🫖📚",0],["Aladdin",1992,"🧞🐒🐅🕌",1],["The Lion King",1994,"🦁👑🐗🌅",1],["Pocahontas",1995,"🍂🦝🛶🌽",2],["Toy Story",1995,"🤠🚀🦖🐷",3],["The Hunchback of Notre Dame",1996,"🔔⛪🐐💃",0],["Hercules",1997,"💪⚡🐴🏛️",3],["Mulan",1998,"🐉⚔️🦗🏔️",4],["A Bug's Life",1998,"🐜🦗🍃🎪",2],["Tarzan",1999,"🦍🌿🐘🐆",2],["Cool Runnings",1993,"🛷❄️🌴🥚",4],["The Nightmare Before Christmas",1993,"🎃💀🎁🎅",0],["Hocus Pocus",1993,"🧹🕯️🐈‍⬛🌕",0],["The Muppet Christmas Carol",1992,"🐸🐷👻🎄",4],["101 Dalmatians",1996,"🐶🐾🧥🚗",3]],
 now: [["Frozen",2013,"❄️👸⛄🦌",4],["Moana",2016,"🌊🐔🛶🌺",3],["Encanto",2021,"🏠🕯️🦋👓",1],["Zootropolis",2016,"🐰🦊🚓🥕",2],["Inside Out",2015,"😀😡😢🧠",0],["Coco",2017,"💀🎸🐕🌼",0],["Cars",2006,"🏎️🏁⛽🏆",1],["Finding Nemo",2003,"🐠🐢🦈🐙",3],["Ratatouille",2007,"🐀👨‍🍳🍲🗼",0],["Up",2009,"🎈🏠👴🐶",3],["Monsters, Inc.",2001,"👁️🚪👹👧",4],["Lilo & Stitch",2002,"👽🌺🏄🎸",3],["Elemental",2023,"🔥💧🌳☁️",1],["Luca",2021,"🛵🍝🌊🐟",3]],
-dare: ["Act out a Disney animal without making a sound. Best one wins!","Do your best villain laugh. Scariest one wins!","Sing one line of a Disney song in a silly voice. Funniest one wins!","Freeze like a toy when somebody walks in. Last one to move wins!","Walk like a penguin to the door and back. Best waddle wins!","Pull your best Anger face from Inside Out. Crossest face wins!","Move as slowly as Flash the sloth. Slowest one wins!"]
+dare: ["Act out a Disney animal without making a sound. Best one wins!","Do your best villain laugh. Scariest one wins!","Sing one line of a Disney song in a silly voice. Funniest one wins!","Freeze like a toy when somebody walks in. Last one to move wins!","Walk like a penguin to the door and back. Best waddle wins!","Pull your best Anger face from Inside Out. Crossest face wins!","Move as slowly as Flash the sloth. Slowest one wins!"],
+/* traditional carols only (all out of copyright): title, beats a minute, notes as pitch:beats */
+tunes: [
+["Jingle Bells",200,"E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4 F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:.5 E4:.5 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2"],
+["We Wish You a Merry Christmas",170,"D4:1 G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:1 E4:1 E4:1 A4:1 A4:.5 B4:.5 A4:.5 G4:.5 F#4:1 D4:1 D4:1 B4:1 B4:.5 C5:.5 B4:.5 A4:.5 G4:1 E4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1 G4:2"],
+["Silent Night",130,"G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3"],
+["Deck the Halls",160,"G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4:1 B3:1 C4:2 G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4:1 B3:1 C4:2"],
+["Good King Wenceslas",170,"G4:1 G4:1 G4:1 A4:1 G4:1 G4:1 D4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 G4:1 G4:1 G4:1 A4:1 G4:1 G4:1 D4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2"],
+["Joy to the World",170,"C5:2 B4:1.5 A4:.5 G4:3 F4:1 E4:2 D4:2 C4:3 G4:1 A4:3 A4:1 B4:3 B4:1 C5:4"],
+["O Come, All Ye Faithful",150,"G4:1 G4:2 D4:1 G4:1 A4:2 D4:2 B4:1 A4:1 B4:1 C5:1 B4:2 A4:1 G4:1 G4:2 F#4:1 E4:1 F#4:1 G4:1 A4:1 B4:1 F#4:2 E4:1.5 D4:.5 D4:3"],
+["The First Noel",130,"E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:2 A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:1 A4:1 B4:1 C5:1 G4:1 F4:1 E4:2"],
+["We Three Kings",190,"B4:2 A4:1 G4:2 E4:1 F#4:1 G4:1 F#4:1 E4:3 B4:2 A4:1 G4:2 E4:1 F#4:1 G4:1 F#4:1 E4:3 G4:2 G4:1 A4:2 A4:1 B4:2 B4:1 D5:1 C5:1 B4:1 A4:1 B4:1 A4:1 G4:2 F#4:1 E4:3"],
+["God Rest Ye Merry, Gentlemen",170,"E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3"],
+["Hark! The Herald Angels Sing",140,"D4:1 G4:1 G4:1.5 F#4:.5 G4:1 B4:1 B4:1 A4:1 D5:1 D5:1 D5:1.5 C5:.5 B4:1 A4:1 B4:2 D4:1 G4:1 G4:1.5 F#4:.5 G4:1 B4:1 B4:1 A4:1 D5:1 A4:1 A4:1.5 F#4:.5 F#4:1 E4:1 D4:2"],
+["O Christmas Tree",110,"C4:1 F4:.75 F4:.25 F4:1.5 G4:.5 A4:.75 A4:.25 A4:1.5 A4:.5 G4:.5 A4:.5 A#4:1 E4:1 G4:1 F4:2"],
+["Carol of the Bells",160,"A#4:1 A4:.5 A#4:.5 G4:1 A#4:1 A4:.5 A#4:.5 G4:1 A#4:1 A4:.5 A#4:.5 G4:1 A#4:1 A4:.5 A#4:.5 G4:1 D5:1 C5:.5 D5:.5 A#4:1 D5:1 C5:.5 D5:.5 A#4:1 D5:1 C5:.5 D5:.5 A#4:1 D5:1 C5:.5 D5:.5 A#4:1"]],
+/* spot the difference: each thing and what it turns into for the kids' version */
+spot: [["🎅","🤶"],["🎄","🌲"],["🎁","🧸"],["🦌","🐐"],["🔔","🛎️"],["🧦","🧤"],["⭐","❄️"],["🕯️","💡"],["🍪","🍩"],["🐧","🐦"],["🛷","⛸️"],["🍬","🍭"],["🧣","🧥"],["🐱","🐶"],["🚂","🚗"],["🦆","🦉"]],
+/* these look different in a mirror, which is the grown-ups' version */
+flip: ["🦌","🧦","🐧","🛷","🚂","🦆"]
 };

@@ -9,7 +9,7 @@ const SAVE=H?'qz-host':'qz-play';
 const rpc=async(fn,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(API+fn,{method:'POST',signal:c.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(new Error(j?.message||'net'),{api:!!j?.message});return j}finally{clearTimeout(t)}};
 const shuf=a=>{a=[...a];for(let i=a.length;i-->1;){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const AV=['🦄','🦁','🦖','🐼','🐙','🦊','🐸','🚀','🐰','🐯','🐨','🐲'];
-const ROUND={all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners']};
+const ROUND={all:['Kids know best','Everyone answers, but grown-ups only score half'],film:['Guess the film','The fewer pieces gone, the more you score'],tune:['Name that tune','Listen to the host\'s iPad'],spot:['Spot the difference','Tap the thing that has changed'],duel:['Kids v grown-ups','Kids get their question, grown-ups get a tough one'],dare:['Silly challenge','The host picks the winners']};
 const SKY=[['#3b1d5e','#7b3f98','#24103d'],['#ff8a3c','#ffd36b','#a8481b'],['#7cc6e8','#dff3d0','#3e8a45'],['#4fb0ef','#d3f0ff','#e2a94b'],['#5a86c9','#dfeaff','#f4f8ff']];
 const SHAPE=['<path d="M12 1l3.300 7 7.700.900-5.700 5.200 1.600 7.600L12 18l-6.900 3.700 1.600-7.600L1 8.900 8.700 8z"/>','<path d="M12 22C3 15 1 11 1 7.500A5.500 5.500 0 0 1 12 5a5.500 5.500 0 0 1 11 2.500C23 11 21 15 12 22z"/>','<path d="M15 1a11 11 0 1 0 8 15A9 9 0 0 1 15 1z"/>','<path d="M14 1L3 14h7l-2 9L21 9h-8z"/>'].map(p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 
@@ -17,14 +17,27 @@ const SHAPE=['<path d="M12 1l3.300 7 7.700.900-5.700 5.200 1.600 7.600L12 18l-6.
 const ask=([q,g,...b])=>{const o=shuf([g,...b]);return{q,o,ok:o.indexOf(g)}};
 /* remember what's been asked on this device so a rematch gets fresh questions */
 const fresh=(name,list,n)=>{let used=[];try{used=JSON.parse(localStorage['qz-used-'+name]||'[]')}catch{}const id=x=>Array.isArray(x)?x[0]:x;let pool=list.filter(x=>!used.includes(id(x)));if(pool.length<n){used=[];pool=list}const out=shuf(pool).slice(0,n);try{localStorage['qz-used-'+name]=JSON.stringify([...used,...out.map(id)])}catch{}return out};
+/* nine things on a 3 by 3 grid; the second picture changes one of them */
+const spot=()=>{
+  const fl=shuf(D.spot.filter(x=>D.flip.includes(x[0]))).slice(0,3),its=shuf([...fl,...shuf(D.spot.filter(x=>!fl.includes(x))).slice(0,6)]);
+  const kid=Math.floor(Math.random()*9),big=its.indexOf(fl[0]),j=n=>Math.round((Math.random()-.5)*n);
+  return{k:'spot',bg:Math.floor(Math.random()*3),it:its.map((x,i)=>[x[0],67+i%3*133+j(26),50+Math.floor(i/3)*100+j(14),60+j(12)]),
+    kid:{q:'What has changed in picture 2?',ok:kid,to:its[kid][1],at:kid},big:{q:'What has changed in picture 2? Yours is sneaky.',ok:big,at:big}};
+};
+const pair=(x,s,ring)=>{
+  const [a,b]=[['#17356b','#5b86c4'],['#5a1846','#b8587c'],['#0d4b52','#4fa39b']][x.bg]||['#17356b','#5b86c4'];
+  const pic=two=>`<div class="pic"><svg viewBox="0 0 400 300" aria-hidden="true"><defs><linearGradient id="g${two}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="300" fill="url(#g${two})"/>${[[30,30],[120,22],[262,34],[372,120],[18,140],[136,122],[384,28],[262,130]].map(([p,q])=>`<circle cx="${p}" cy="${q}" r="4" fill="#fff" opacity=".8"/>`).join('')}<path d="M0 225Q100 180 210 220T400 205V300H0z" fill="#dfeaf5"/><path d="M0 268Q130 230 250 262T400 255V300H0z" fill="#fff"/>${x.it.map(([e,p,q,z],i)=>{const hit=two&&i===s.at,t=hit&&s.to?s.to:e;return `<text transform="translate(${+p} ${+q})${hit&&!s.to?' scale(-1 1)':''}" font-size="${+z}" y="${(z*.35).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`}).join('')}${ring?`<circle cx="${67+s.ok%3*133}" cy="${50+Math.floor(s.ok/3)*100}" r="47" fill="none" stroke="#ffcb2e" stroke-width="10"/>`:''}</svg>${ring?'':`<div class="cells">${x.it.map((_,i)=>`<button data-a="pick" data-i="${i}" ${S.me?'':'disabled'} aria-label="Picture ${two+1}, square ${i+1}"></button>`).join('')}</div>`}<b>${two+1}</b></div>`;
+  return `<div class="pair">${pic(0)}${pic(1)}</div>`;
+};
 const deck=full=>{
-  const [a,f,d,c]=full?[6,3,5,3]:[3,2,3,1];
+  const [a,f,d,c,m]=full?[5,2,4,3,3]:[2,1,2,1,2];
   const kids=fresh('kids',D.kids,a+d),big=fresh('big',D.big,d);
   const pic=(x,list,era)=>({k:'film',era,yr:x[1],e:x[2],sky:x[3],order:shuf([...Array(12).keys()]),kid:ask([era?'Which 90s film is this?':'Which newer film is this?',x[0],...shuf(list.filter(y=>y!==x)).slice(0,3).map(y=>y[0])])});
   const o=fresh('old',D.old,f),n=fresh('now',D.now,f),dare=fresh('dare',D.dare,c).map(q=>({k:'dare',kid:{q}}));
   const out=kids.slice(0,a).map(x=>({k:'all',kid:ask(x)}));
   if(dare[1])out.push(dare[1]);
   o.forEach((x,i)=>out.push(pic(n[i],D.now,0),pic(x,D.old,1)));
+  fresh('tune',D.tunes,m).forEach(t=>{out.push({k:'tune',t:D.tunes.indexOf(t),kid:ask(['What is this Christmas tune?',t[0],...shuf(D.tunes.filter(y=>y!==t)).slice(0,3).map(y=>y[0])])});out.push(spot())});
   if(dare[2])out.push(dare[2]);
   big.forEach((x,i)=>out.push({k:'duel',kid:ask(kids[a+i]),big:ask(x)}));
   out.push(dare[0]);return out;
@@ -39,17 +52,28 @@ const board=x=>{const [a,b,g]=SKY[x.sky]||SKY[0];return `<div class="board"><svg
 /* sound, voice, confetti, keep-awake */
 let ac,mute=false,lock;const beep=(f,d=.12,at=0,v=.07)=>{if(mute||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)};
 const tune=a=>a.forEach((f,i)=>beep(f,.2,i*.1));
+/* the tune player: always audible on the host's iPad, even with the silent switch on or the beeps turned off */
+let band=null;
+const hush=()=>{if(band){try{band.disconnect()}catch{}band=null}};
+const NOTE={C:-9,D:-7,E:-5,F:-4,G:-2,A:0,B:2};
+const play=i=>{hush();const t=D.tunes[i];if(!t||!ac)return;try{speechSynthesis.cancel()}catch{}
+  band=ac.createDynamicsCompressor();const vol=ac.createGain();vol.gain.value=1.5;band.connect(vol).connect(ac.destination);
+  let at=ac.currentTime+.25;const beat=60/t[1];
+  t[2].split(' ').forEach(n=>{const [p,l]=n.split(':'),d=l*beat,f=440*2**((NOTE[p[0]]+(p[1]==='#'?1:0))/12+(+p.at(-1)-4)+1);
+    [[1,.5,'triangle'],[2,.16,'sine'],[3,.08,'sine'],[.5,.22,'triangle']].forEach(([h,v,w])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=w;o.frequency.value=f*h;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(v,at+.015);g.gain.exponentialRampToValueAtTime(.001,at+Math.max(d*1.1,.35));o.connect(g).connect(band);o.start(at);o.stop(at+Math.max(d*1.1,.35)+.05)});
+    at+=d});
+};
 const awake=async()=>{try{if(!lock||lock.released)lock=await navigator.wakeLock?.request('screen')}catch{}};
-const wake=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}awake()};
+const wake=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}awake()};
 const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.92;const v=speechSynthesis.getVoices().find(v=>v.lang==='en-GB');if(v)u.voice=v;speechSynthesis.speak(u)}catch{}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const confetti=n=>{if(calm)return;for(let i=0;i<n;i++){const e=document.createElement('i');e.className='conf';e.style.cssText=`left:${Math.random()*100}vw;background:${['#ffcb2e','#fff8e8','#00a39d','#9b5be0'][i%4]}`;document.body.append(e);e.animate([{transform:'none'},{transform:`translate(${Math.random()*160-80}px,110vh) rotate(${Math.random()*1400}deg)`}],{duration:1800+Math.random()*1800,easing:'ease-in'}).onfinish=()=>e.remove()}};
 
 /* local seat: {code, host, token, watch} */
-let me=null,S=null,key='',at=0,win=new Set(),sure=false,busy=false,seq=0;
-let form={av:H?.avatar||AV[Math.floor(Math.random()*AV.length)],grown:null,full:true,plays:true};
+let me=null,S=null,key='',at=0,win=new Set(),sure=false,busy=false,seq=0,rm=false;
+let form={av:H?.avatar||AV[Math.floor(Math.random()*AV.length)],grown:null,full:true,plays:true,teams:0};
 const keep=()=>{try{me?localStorage[SAVE]=JSON.stringify(me):localStorage.removeItem(SAVE)}catch{}};
-const leave=()=>{me=S=null;key='';keep();home()};
+const leave=()=>{hush();me=S=null;key='';keep();home()};
 const ERR={no_game:"That code isn't running. Check it with the host.",finished:'That quiz has finished.',no_name:'Pop your name in first.',full:'That quiz is full.',name_taken:'Somebody already has that name. Try another.',busy:'Too many quizzes are running. Try again later.'};
 const fail=e=>{const p=$('.err');if(p)p.textContent=ERR[e.message]||"Couldn't connect. Check the Wi-Fi and try again."};
 const avs=()=>`<fieldset>Pick a character<div class="avs">${AV.map(a=>`<button type="button" data-a="av" data-v="${a}" aria-label="${a}" aria-pressed="${a===form.av}">${a}</button>`).join('')}</div></fieldset>`;
@@ -57,7 +81,8 @@ function home(){
   const pre=(location.hash.match(/^#([a-z]{4})$/i)||[])[1]||'';
   app.innerHTML=H?`<form class="card mid" id="hf"><h1 style="font-size:clamp(32px,6vw,52px)">${esc(H.name)}'s film quiz</h1><p>You're the boss. You start it, you reveal the answers and you pick the winners.</p>
   <label>Host's name<input type="text" id="nm" maxlength="14" autocomplete="off" value="${esc(H.name)}"></label>${avs()}
-  <fieldset>How long?<div class="seg"><button type="button" data-a="full" data-v="0" aria-pressed="${!form.full}">Quick, 11 turns</button><button type="button" data-a="full" data-v="1" aria-pressed="${form.full}">Big one, 20 turns</button></div></fieldset>
+  <fieldset>How long?<div class="seg"><button type="button" data-a="full" data-v="0" aria-pressed="${!form.full}">Quick, 11 turns</button><button type="button" data-a="full" data-v="1" aria-pressed="${form.full}">Big one, 22 turns</button></div></fieldset>
+  <fieldset>Teams?<div class="seg four"><button type="button" data-a="teams" data-v="0" aria-pressed="${!form.teams}">No teams</button>${[2,3,4].map(n=>`<button type="button" data-a="teams" data-v="${n}" aria-pressed="${form.teams===n}">${n} teams</button>`).join('')}</div></fieldset>
   <fieldset>Is the host playing too?<div class="seg"><button type="button" data-a="plays" data-v="1" aria-pressed="${form.plays}">Yes, I want points</button><button type="button" data-a="plays" data-v="0" aria-pressed="${!form.plays}">No, just hosting</button></div></fieldset>
   <p class="err" role="alert"></p><button style="width:100%;min-height:64px;font-size:24px">Make my quiz</button></form>`
   :`<form class="card mid" id="jf"><h1 style="font-size:clamp(32px,6vw,52px)">The big film quiz</h1>
@@ -81,60 +106,68 @@ async function answer(i){if(S.pick!=null)return;S.pick=i;beep(700,.08);live();co
 
 /* screens */
 const mine=()=>S.players.find(p=>p.id===S.me);
+const TEAM=[['Team Snow','❄️'],['Team Fire','🔥'],['Team Star','⭐'],['Team Wave','🌊']];
+/* a team's score is the average of its players, so uneven teams stay fair */
+const teams=old=>[...Array(S.teams||0).keys()].map(t=>{const m=S.players.filter(p=>p.team===t);return{t,m,s:m.length?Math.round(m.reduce((a,p)=>a+p.score-(old?p.delta:0),0)/m.length):0}}).filter(x=>x.m.length).sort((a,b)=>b.s-a.s||a.t-b.t);
+const teamBar=old=>S.teams?teams(old).map(x=>`<div class="tm ${mine()?.team===x.t?'me':''}" style="--c:var(--t${x.t})"><b>${TEAM[x.t][1]}</b><span>${TEAM[x.t][0]}</span><strong>${x.s}</strong></div>`).join(''):'';
 const chip=(p,x='')=>`<span class="p ${x}"><b>${esc(p.avatar)}</b>${esc(p.name)}</span>`;
 const side=()=>S.x.big&&mine()?.grown?S.x.big:S.x.kid;
 function show(){
   const k=S.phase+S.q;
-  if(k!==key){const first=!key;key=k;win=new Set();sure=false;scrollTo(0,0);({lobby,q:question,reveal,end})[S.phase](first)}
+  if(k!==key){hush();const first=!key;key=k;win=new Set();sure=false;scrollTo(0,0);({lobby,q:question,reveal,end})[S.phase](first)}
   live();
 }
 function lobby(){
+  rm=false;
   const url=location.origin+'/quiz/#'+me.code;let qr='';
   if(me.host||me.watch){try{const m=qrcode(0,'M');m.addData(url);m.make();qr=`<div class="qr">${m.createSvgTag({scalable:true,margin:0})}</div>`}catch{}}
-  app.innerHTML=me.host||me.watch?`<div class="mid"><div class="lob"><div class="mid"><h2>Go to ${esc(location.host)}/quiz and type</h2><div class="code">${esc(me.code)}</div></div><div class="mid">${qr}<p>Or point your camera at this</p></div></div><div class="ppl" id="pp"></div>${me.host?`<button data-a="next" style="min-height:70px;font-size:28px;padding-inline:40px">Start the quiz</button><p>Tap a player to remove them</p>`:''}<button class="link" data-a="leave">Leave</button></div>`
+  app.innerHTML=me.host||me.watch?`<div class="mid"><div class="lob"><div class="mid"><h2>Go to ${esc(location.host)}/quiz and type</h2><div class="code">${esc(me.code)}</div></div><div class="mid">${qr}<p>Or point your camera at this</p></div></div><div class="ppl" id="pp"></div>${me.host?`<button data-a="next" style="min-height:70px;font-size:28px;padding-inline:40px">Start the quiz</button>${S.teams?'<p>Tap a name to move them to the next team</p>':''}<button class="link" data-a="rm">Remove somebody</button>`:''}<button class="link" data-a="leave">Leave</button></div>`
   :`<div class="mid"><h1>You're in!</h1><p style="font-size:22px">Waiting for the host to start</p><div class="ppl" id="pp"></div><button class="link" data-a="leave">Leave</button></div>`;
 }
 const top=()=>{const m=mine();return `<div class="top"><span>${S.q+1} of ${S.total}</span><span>${m?`${m.score} points`:`Code ${esc(me.code)}`}</span><span class="row" style="flex-wrap:nowrap;gap:0"><button class="link" data-a="mute">${mute?'Sound on':'Sound off'}</button></span></div>`};
 function question(first){
   const x=S.x,s=side(),r=ROUND[x.k],tiles=s.o,can=!!S.me;
-  app.innerHTML=`<div class="play ${x.k==='film'?'film':''}">${top()}<div class="bar"><i></i></div>
-  <div class="ask"><p style="color:var(--sun);font-weight:700">${r[0]}: ${r[1].toLowerCase()}</p><h2>${esc(s.q)}</h2>${x.k==='film'?board(x):''}${x.big&&!can?`<p><b>Grown-ups:</b> ${esc(x.big.q)}</p>`:''}<div class="row"><button class="alt" data-a="say">Read it to me</button><div class="note" id="nt" role="status"></div></div></div>
+  app.innerHTML=`<div class="play ${x.k}">${top()}<div class="bar"><i></i></div>
+  <div class="ask"><p style="color:var(--sun);font-weight:700">${r[0]}: ${r[1][0].toLowerCase()+r[1].slice(1)}</p><h2>${esc(s.q)}</h2>${x.k==='film'?board(x):x.k==='spot'?pair(x,s):x.k==='tune'?'<div class="notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♪</i><i>♬</i></div>':''}${x.big&&x.big.o&&!can?`<p><b>Grown-ups:</b> ${esc(x.big.q)}</p>`:''}<div class="row"><button class="alt" data-a="say">Read it to me</button><div class="note" id="nt" role="status"></div></div></div>
   ${tiles?`<div class="ans">${tiles.map((o,i)=>`<button data-a="pick" data-i="${i}" ${can?'':'disabled'}>${SHAPE[i]}<span>${esc(o)}</span></button>`).join('')}</div>`:'<div></div>'}
-  <div class="ctl"><div class="ppl" id="pp"></div>${me.host?`${x.k==='film'?'<button class="alt" data-a="piece">Take a piece away</button>':''}<button class="go" data-a="reveal"></button>`:''}</div></div>`;
-  if(!first){tune([523,659,784]);if(me.host&&!mute)setTimeout(()=>say(s.q),450)}
+  <div class="ctl"><div class="ppl" id="pp"></div>${me.host?`${x.k==='film'?'<button class="alt" data-a="piece">Take a piece away</button>':x.k==='tune'?'<button class="alt" data-a="tune">Play it again</button>':''}<button class="go" data-a="reveal"></button>`:''}</div></div>`;
+  if(x.k==='tune'){if(!first&&me.host)play(x.t)}
+  else if(!first){tune([523,659,784]);if(me.host&&!mute)setTimeout(()=>say(s.q),450)}
 }
 function reveal(first){
   const x=S.x,m=mine(),s=side(),right=S.pick!=null&&S.pick===s.ok;
   const box=(t,l)=>`<div class="right">${l?`<small>${l}</small>`:''}<div class="big">${esc(t)}</div></div>`;
   const won=S.players.filter(p=>p.delta>0).map(p=>p.name);
-  const body=x.k==='dare'?box(won.length?won.join(' and '):'Nobody this time','The winner is'):x.big?`<div class="row">${box(x.kid.o[x.kid.ok],esc(x.kid.q))}${box(x.big.o[x.big.ok],esc(x.big.q))}</div>`:box(x.kid.o[x.kid.ok]+(x.yr?`, ${x.yr}`:''),'The answer is');
+  const body=x.k==='spot'?pair(x,s,1):x.k==='dare'?box(won.length?won.join(' and '):'Nobody this time','The winner is'):x.big?`<div class="row">${box(x.kid.o[x.kid.ok],esc(x.kid.q))}${box(x.big.o[x.big.ok],esc(x.big.q))}</div>`:box(x.kid.o[x.kid.ok]+(x.yr?`, ${x.yr}`:''),'The answer is');
   const note=!m?'':m.delta?`+${m.delta} points${x.k!=='dare'&&m.streak>1?`, ${m.streak} in a row`:''}`:x.k==='dare'?'':S.pick==null?'No answer that time':'Not this time';
-  app.innerHTML=`<div class="play" style="grid-template-rows:auto auto auto 1fr auto">${top()}<div class="ask">${body}${x.k==='film'?board(x).replace('class="board"','class="board" style="width:min(70%,24vh)"').replace(/<g>.*<\/g>/s,''):''}</div><div class="note">${note}</div><ol class="lead" id="ld"></ol>${me.host?`<div class="ctl"><button class="go" data-a="next">${S.q+1<S.total?'Next question':'Show the winners'}</button></div>`:''}</div>`;
+  app.innerHTML=`<div class="play" style="grid-template-rows:auto auto auto 1fr auto">${top()}<div class="ask">${body}${x.k==='film'?board(x).replace('class="board"','class="board" style="width:min(70%,24vh)"').replace(/<g>.*<\/g>/s,''):''}</div><div class="note">${note}</div><div style="align-self:start"><div class="tms" id="tb"></div><ol class="lead" id="ld"></ol></div>${me.host?`<div class="ctl"><button class="go" data-a="next">${S.q+1<S.total?'Next question':'Show the winners'}</button></div>`:''}</div>`;
   ladder(!first);
   if(!first){if(!m||m.delta){tune([523,659,784,1047]);confetti(50)}else beep(180,.35)}
 }
 /* leaderboard: starts in the old order, then slides to the new one */
 function ladder(move){
-  const ol=$('#ld'),row=(p,i,old)=>`<li data-p="${p.id}" class="${p.id===S.me?'me':''}"><span>${i+1}</span><b>${esc(p.avatar)}</b><span>${esc(p.name)}</span><span class="plus">${p.delta?'+'+p.delta:''}</span><span class="pt">${old?p.score-p.delta:p.score}</span></li>`;
+  const ol=$('#ld'),tb=$('#tb');if(tb)tb.innerHTML=teamBar(move&&!calm);
+  const row=(p,i,old)=>`<li data-p="${p.id}" class="${p.id===S.me?'me':''}"><span>${i+1}</span><b>${esc(p.avatar)}</b><span>${esc(p.name)}${S.teams?' '+TEAM[p.team][1]:''}</span><span class="plus">${p.delta?'+'+p.delta:''}</span><span class="pt">${old?p.score-p.delta:p.score}</span></li>`;
   if(!move||calm){ol.innerHTML=S.players.map((p,i)=>row(p,i)).join('');return}
   ol.innerHTML=[...S.players].sort((a,b)=>(b.score-b.delta)-(a.score-a.delta)||a.id-b.id).map((p,i)=>row(p,i,1)).join('');const k=key;
-  setTimeout(()=>{if(key!==k||!ol.isConnected)return;const was={};[...ol.children].forEach(l=>was[l.dataset.p]=l.offsetTop);ol.innerHTML=S.players.map((p,i)=>row(p,i)).join('');[...ol.children].forEach(l=>l.animate([{transform:`translateY(${(was[l.dataset.p]??l.offsetTop)-l.offsetTop}px)`},{transform:'none'}],{duration:700,easing:'cubic-bezier(.3,1.2,.5,1)'}));beep(880,.1)},1300);
+  setTimeout(()=>{if(key!==k||!ol.isConnected)return;const was={};[...ol.children].forEach(l=>was[l.dataset.p]=l.offsetTop);if(tb)tb.innerHTML=teamBar();ol.innerHTML=S.players.map((p,i)=>row(p,i)).join('');[...ol.children].forEach(l=>l.animate([{transform:`translateY(${(was[l.dataset.p]??l.offsetTop)-l.offsetTop}px)`},{transform:'none'}],{duration:700,easing:'cubic-bezier(.3,1.2,.5,1)'}));beep(880,.1)},1300);
 }
 function end(first){
-  const r=S.players;
-  app.innerHTML=`<div class="mid"><h1>${r[0]?`${esc(r[0].name)} wins!`:'All done!'}</h1><div class="pod">${[1,0,2].filter(i=>r[i]).map(i=>`<div style="height:${[100,78,60][i]}%;animation-delay:${[1.4,.7,0][i]}s"><span style="font-size:38px;line-height:1">${esc(r[i].avatar)}</span><br>${esc(r[i].name)}<br>${r[i].score}</div>`).join('')}</div><ol class="lead" id="ld"></ol><button data-a="leave">${me.host?'Make another quiz':'Play again'}</button></div>`;
+  const T=S.teams?teams():0,tie=a=>a[1]&&(a[0].s??a[0].score)===(a[1].s??a[1].score),r=T?T.map(x=>({name:TEAM[x.t][0],avatar:TEAM[x.t][1],score:x.s})):S.players;
+  app.innerHTML=`<div class="mid"><h1>${r[0]?tie(r)?"It's a draw!":`${esc(r[0].name)} wins!`:'All done!'}</h1><div class="pod">${[1,0,2].filter(i=>r[i]).map(i=>`<div style="height:${[100,78,60][i]}%;animation-delay:${[1.4,.7,0][i]}s"><span style="font-size:38px;line-height:1">${esc(r[i].avatar)}</span><br>${esc(r[i].name)}<br>${r[i].score}</div>`).join('')}</div><ol class="lead" id="ld"></ol><button data-a="leave">${me.host?'Make another quiz':'Play again'}</button></div>`;
   ladder(false);$$('.plus').forEach(e=>e.textContent='');confetti(first?40:160);if(!first)tune([523,659,784,1047,1319]);
 }
 /* small updates that must not rebuild the screen */
 function live(){
   if(!S)return;const pp=$('#pp'),x=S.x;
   if(pp){const dare=S.phase==='q'&&x.k==='dare',tap=me.host&&(S.phase==='lobby'||dare);
-    const h=S.players.map(p=>tap?`<button class="p" data-a="${dare?'win':'kick'}" data-p="${p.id}" ${dare?`aria-pressed="${win.has(p.id)}"`:''}><b>${esc(p.avatar)}</b>${esc(p.name)}</button>`:chip(p,p.in?'in':'')).join('')||'<span class="p">Nobody yet</span>';
+    const one=p=>tap?`<button class="p" data-a="${dare?'win':rm?'kick':S.teams?'move':'none'}" data-p="${p.id}" ${dare?`aria-pressed="${win.has(p.id)}"`:''}><b>${esc(p.avatar)}</b>${esc(p.name)}</button>`:chip(p,p.in?'in':'');
+    const h=S.phase==='lobby'&&S.teams?`<div class="cols">${TEAM.slice(0,S.teams).map((n,t)=>`<div style="--c:var(--t${t})"><strong>${n[1]} ${n[0]}</strong>${S.players.filter(p=>p.team===t).map(one).join('')||'<span>Nobody yet</span>'}</div>`).join('')}</div>`:S.players.map(one).join('')||'<span class="p">Nobody yet</span>';
     if(pp._h!==h){pp._h=h;pp.innerHTML=h;pp.querySelectorAll('.p').forEach(e=>e.style.animation=S.phase==='q'?'none':'')}}
   if(S.phase!=='q')return;
   if(x.k==='film')x.order.slice(0,S.gone).forEach(n=>$(`[data-n="${n}"]`)?.classList.add('off'));
-  if(S.pick!=null)$$('.ans button').forEach((b,i)=>{b.disabled=true;b.classList.toggle('pick',i===S.pick);b.classList.toggle('dim',i!==S.pick)});
-  else if(S.me)$$('.ans button').forEach(b=>{b.disabled=false;b.classList.remove('pick','dim')});
+  if(S.pick!=null)$$('[data-a=pick]').forEach(b=>{const i=+b.dataset.i;b.disabled=true;b.classList.toggle('pick',i===S.pick);b.classList.toggle('dim',i!==S.pick)});
+  else if(S.me)$$('[data-a=pick]').forEach(b=>{b.disabled=false;b.classList.remove('pick','dim')});
   const n=$('#nt');if(n)n.textContent=S.pick!=null?'Locked in!':'';
   const go=$('.go'),left=S.players.filter(p=>!p.in);
   if(go){if(x.k==='dare'){go.textContent=win.size?'Give 500 points':'Tap the winners above';go.className='go '+(win.size?'hot':'wait')}
@@ -142,7 +175,7 @@ function live(){
   const pc=$('[data-a=piece]');if(pc)pc.disabled=S.gone>=12;
   bar();
 }
-const bar=()=>{const b=$('.bar i');if(!b||S?.phase!=='q')return;const x=S.x,t=(Date.now()-at)/1000;b.style.transform=`scaleX(${x.k==='dare'?1:x.k==='film'?1-S.gone/12:Math.max(0,1-t/(mine()?.grown?25:45))})`};
+const bar=()=>{const b=$('.bar i');if(!b||S?.phase!=='q')return;const x=S.x,t=(Date.now()-at)/1000;b.style.transform=`scaleX(${x.k==='dare'?1:x.k==='film'?1-S.gone/12:Math.max(0,1-t/(mine()?.grown&&x.k!=='tune'?25:45))})`};
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');wake();if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
@@ -150,6 +183,9 @@ document.addEventListener('click',e=>{
   if(a==='av'){form.av=v;press()}
   if(a==='grown'){form.grown=v==='1';press()}
   if(a==='full'){form.full=v==='1';press()}
+  if(a==='teams'){form.teams=+v;press()}
+  if(a==='move')host('team',[+b.dataset.p]);
+  if(a==='rm'){rm=!rm;b.textContent=rm?'Done removing':'Remove somebody';$('#pp')._h='';live()}
   if(a==='plays'){form.plays=v==='1';press()}
   if(a==='watch'){const c=$('#cd').value.trim().toUpperCase();rpc('qz_state',{p_code:c}).then(s=>{if(!s)throw new Error('no_game');me={code:c,watch:1};keep();key='';pull()}).catch(fail)}
   if(a==='leave'){if(me?.host&&S?.phase==='lobby')rpc('qz_host',{p_host:me.host,p_act:'end',p_q:S.q}).catch(()=>{});leave()}
@@ -158,7 +194,8 @@ document.addEventListener('click',e=>{
   if(a==='pick')answer(+b.dataset.i);
   if(a==='next')host('next');
   if(a==='piece'){beep(500);host('piece')}
-  if(a==='kick'){if(b.dataset.sure)host('kick',[+b.dataset.p]);else{b.dataset.sure=1;b.lastChild.textContent='Remove?'}}
+  if(a==='tune')play(S.x.t);
+  if(a==='kick'){if(b.dataset.sure)host('kick',[+b.dataset.p]);else{b.dataset.sure=1;b.lastChild.textContent='Tap again to remove'}}
   if(a==='win'){const p=+b.dataset.p;win.has(p)?win.delete(p):win.add(p);beep(660);live()}
   if(a==='reveal'){const all=S.players.every(p=>p.in);
     if(S.x.k==='dare'){if(win.size)host('reveal',[...win])}
@@ -168,7 +205,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();wake();if(busy)r
   if(!nm)return fail({message:'no_name'});
   if(!H&&form.grown===null){$('.err').textContent='Are you a kid or a grown-up?';return}
   busy=true;try{
-    if(H){const r=await rpc('qz_create',{p_deck:deck(form.full),p_name:nm,p_avatar:form.av,p_plays:form.plays});me={code:r.code,host:r.host,token:r.token}}
+    if(H){const r=await rpc('qz_create',{p_deck:deck(form.full),p_name:nm,p_avatar:form.av,p_plays:form.plays,p_teams:form.teams});me={code:r.code,host:r.host,token:r.token}}
     else{const c=$('#cd').value.trim().toUpperCase();me={code:c,token:await rpc('qz_join',{p_code:c,p_name:nm,p_avatar:form.av,p_grown:form.grown})}}
     keep();key='';document.activeElement?.blur();await pull();tune([659,880]);
   }catch(x){fail(x)}finally{busy=false}});
