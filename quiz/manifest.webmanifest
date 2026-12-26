@@ -1,0 +1,17 @@
+{
+  "id": "/quiz/",
+  "name": "Shyla's big quiz",
+  "short_name": "Big Quiz",
+  "description": "Join Shyla's big quiz with the code on the host's screen.",
+  "start_url": "/quiz/",
+  "scope": "/quiz/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#c21f3a",
+  "theme_color": "#c21f3a",
+  "icons": [
+    { "src": "/quiz/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/quiz/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/quiz/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

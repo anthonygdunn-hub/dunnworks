@@ -1,0 +1,17 @@
+{
+  "id": "/quiz/host/",
+  "name": "Shyla's big quiz: host",
+  "short_name": "Shyla's Quiz",
+  "description": "Run Shyla's big quiz: start it, reveal the answers and pick the winners.",
+  "start_url": "/quiz/host/",
+  "scope": "/quiz/host/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#c21f3a",
+  "theme_color": "#c21f3a",
+  "icons": [
+    { "src": "/quiz/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/quiz/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/quiz/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
