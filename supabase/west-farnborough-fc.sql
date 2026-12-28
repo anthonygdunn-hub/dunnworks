@@ -16,7 +16,7 @@
 --   treasurer: full treasury (charges, payments, confirm claims, ledger), no fixtures editing
 --   admin: everything incl. roles. info@dunnworks.io is always admin.
 -- FA Full-Time blocks automated fetches (Cloudflare challenge), so fixtures/results/table come in by paste-import in Manage > FA Full-Time. Links stored in wfc_settings fa_link and fa_fixtures.
--- Club hub: /preview/west-farnborough-fc/club/ (uses /triplog/vendor/supabase.js and /assets/js/dw-config.js)
+-- Club hub: /preview/west-farnborough-fc/club/ (uses /assets/js/vendor/supabase.js and /assets/js/dw-config.js)
 insert into public.dw_project_keys (slug, doc, file_salt, file_iter) values
   ('west-farnborough-fc','site','iaEBdQwc9PTh04j1eTfyLw==',600000);
 insert into public.dw_projects (slug, name, sector, blurb, kind, status, is_live, has_preview, has_report, pages, sort_order, published)

@@ -439,7 +439,7 @@
      No cookies, nothing kept on the visitor's device, and the edge function stores a
      daily hash rather than the IP, so this needs no consent. Private areas are skipped. */
   (function () {
-    if (/^\/(console|admin|preview|triplog)(\/|$)/.test(window.location.pathname)) return;
+    if (/^\/(console|admin|preview|pubs)(\/|$)/.test(window.location.pathname)) return;
     if (navigator.doNotTrack === "1" || window.doNotTrack === "1") return;
 
     var URL_ = "https://acdpgarasgfhvupzsbxf.supabase.co/functions/v1/dw-track";

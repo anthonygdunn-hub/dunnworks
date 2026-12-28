@@ -1753,11 +1753,11 @@
       else { S.authView = 'signin'; S.authErr = ''; history.replaceState(null, '', location.pathname); toast('New password saved ✓'); await boot(); return; }
     } else if (S.authView === 'signup') {
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: { app: 'family', name: f.name.value.trim(), mobile: f.mobile.value.trim() }, emailRedirectTo: location.origin + '/family/' } });
-      if (error) S.authErr = /registered/i.test(error.message) ? 'That email already has a login (maybe from Trip Log). Sign in with that password instead.' : error.message;
+      if (error) S.authErr = /registered/i.test(error.message) ? 'That email already has a Dunnworks login. Sign in with that password instead.' : error.message;
       else if (!data.session) { S.authView = 'signin'; S.authMsg = 'Nearly done. Tap the link in the email we\'ve just sent, then sign in here.'; }
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) S.authErr = /invalid/i.test(error.message) ? 'That password doesn\'t match this email. If you use Trip Log, it\'s the same password. Or tap Forgot password to set a new one.' : /confirm/i.test(error.message) ? 'Tap the link in the confirmation email first, then sign in.' : error.message;
+      if (error) S.authErr = /invalid/i.test(error.message) ? 'That password doesn\'t match this email. Or tap Forgot password to set a new one.' : /confirm/i.test(error.message) ? 'Tap the link in the confirmation email first, then sign in.' : error.message;
     }
     renderAuth();
   }

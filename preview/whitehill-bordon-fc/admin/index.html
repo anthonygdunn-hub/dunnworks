@@ -79,7 +79,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;borde
 
 <dialog id="dlg"><div class="hd"><b id="dt"></b><button class="ib" style="background:transparent;color:#fff;border-color:#555" onclick="dlg.close()">×</button></div><div class="bd" id="db"></div><div class="ft"><button class="btn o" onclick="dlg.close()">Cancel</button><button class="btn k" id="dok">Done</button></div></dialog>
 
-<script src="/triplog/vendor/supabase.js"></script>
+<script src="/assets/js/vendor/supabase.js"></script>
 <script src="/assets/js/dw-config.js"></script>
 <script>
 const sb=supabase.createClient(DW.url,DW.anonKey,{auth:{storageKey:'wbfc-admin'}});
