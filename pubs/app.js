@@ -1,4 +1,4 @@
-/* Boozerhound: dunnworks.io/pubs
+/* The Pub Club: dunnworks.io/pubs
  * Private pub guide. Every read and write is limited by row level security on the pb_* tables:
  * nobody gets anything without a login Anthony has approved. The key below is the public one. */
 (function () {
@@ -6,7 +6,7 @@
   const API = 'https://acdpgarasgfhvupzsbxf.supabase.co', KEY = 'sb_publishable_OWTVpDyadL1lITnCp4gfAQ_EZxVHldY';
   const OWNER = 'info@dunnworks.io', URL_ = location.origin + '/pubs/', HOME = [51.1130, -0.8620];
   const sb = window.supabase.createClient(API, KEY, { auth: { storageKey: 'pb-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-  const NAME = 'Boozerhound';
+  const NAME = 'The Pub Club';
   const $ = (s, r) => (r || document).querySelector(s), app = $('#app'), sheet = $('#sheet');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (window.PB_ICONS[k] || '') + '</svg>';

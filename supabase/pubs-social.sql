@@ -1,4 +1,4 @@
--- Boozerhound: add and report pubs, mates' photos, pub nights, beer scores, town counts. Run after pubs-tally.sql and pubs-photos.sql.
+-- The Pub Club: add and report pubs, mates' photos, pub nights, beer scores, town counts. Run after pubs-tally.sql and pubs-photos.sql.
 
 -- pubs a mate added have no osm_key, so the monthly map refresh leaves them alone
 alter table public.pb_pubs add column added_by uuid references auth.users(id) on delete set null;

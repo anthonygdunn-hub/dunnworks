@@ -1,4 +1,4 @@
--- Boozerhound photos: free-licence pictures from Wikimedia Commons (much of it from Geograph).
+-- The Pub Club photos: free-licence pictures from Wikimedia Commons (much of it from Geograph).
 -- One polite request every 10 seconds, nearest pubs first, or sooner when someone opens a pub. Backs off when told to.
 -- Commons files need the photographer and licence shown beside them: the app does that from shots.
 create table public.pb_photos (

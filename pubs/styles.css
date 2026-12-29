@@ -1,4 +1,4 @@
-/* Boozerhound: a two-colour beer mat. Cobalt and vermilion ink on white board, wet glass rings, a pint in a mug. */
+/* The Pub Club: a two-colour beer mat. Cobalt and vermilion ink on white board, wet glass rings, a pint in a mug. */
 @font-face{font-family:'Lilita One';src:url(fonts/lilita-one.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Onest;src:url(fonts/onest.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root{--bg:#e9edfb;--card:#fff;--ink:#161a4a;--blue:#2a35c9;--blue2:#1d2699;--red:#ff4b2b;--pink:#ffd9e0;--wash:#dfe5fb;--line:#c5cef3;--mute:#555b8d;--head:'Lilita One',system-ui,sans-serif;--body:Onest,system-ui,sans-serif;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
