@@ -6,6 +6,7 @@
   const API = 'https://acdpgarasgfhvupzsbxf.supabase.co', KEY = 'sb_publishable_OWTVpDyadL1lITnCp4gfAQ_EZxVHldY';
   const OWNER = 'info@dunnworks.io', URL_ = location.origin + '/pubs/', HOME = [51.1130, -0.8620];
   const sb = window.supabase.createClient(API, KEY, { auth: { storageKey: 'pb-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const NAME = 'The Pint Club';
   const $ = (s, r) => (r || document).querySelector(s), app = $('#app'), sheet = $('#sheet');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (window.PB_ICONS[k] || '') + '</svg>';
@@ -17,10 +18,12 @@
   const slide = (id, v) => '<label>Within <input type="range" id="' + id + '" min="0" max="' + (STEPS.length - 1) + '" value="' + STEPS.indexOf(v) + '" aria-valuetext="' + v + ' miles"><b id="' + id + 'v">' + far(v) + '</b></label>', far = (v) => v + (v > 1 ? ' miles' : ' mile');
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const nice = (s) => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const toast = (t) => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3000); };
+  const toast = (t, act) => { const e = $('#toast'); e.textContent = t; if (act) { const b = document.createElement('button'); b.dataset.a = act[0]; b.dataset.v = act[1]; b.textContent = act[2]; e.append(b); } e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, act ? 6000 : 3000); };
   const web = (u) => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x : null; } catch (e) { return null; } };
 
-  const PINT = (on) => '<svg class="pint" viewBox="0 0 30 40" aria-hidden="true"><path d="M4 3h22l-2.6 34H6.6z" fill="' + (on ? '#fff3d6' : '#082019') + '" stroke="' + (on ? '#fff3d6' : '#4f7a6a') + '" stroke-width="2.5" stroke-linejoin="round"/>' + (on ? '<path class="beer" d="M6.300 11h17.400l-1.900 24.500H8.200z" fill="#e0ab45"/>' : '') + '</svg>';
+  const PINT = (on) => '<svg class="pint" viewBox="0 0 30 40" aria-hidden="true"><path d="M4 3h22l-2.6 34H6.6z" fill="#fff" stroke="' + (on ? '#161a4a' : '#9aa3d8') + '" stroke-width="2.5" stroke-linejoin="round"/>' + (on ? '<path class="beer" d="M6.300 11h17.400l-1.900 24.500H8.200z" fill="#ff4b2b"/>' : '') + '</svg>';
+  /* the logo: a wet glass ring round a five-bar tally. bg is what it sits on */
+  const MARK = (t) => '<svg class="mark" viewBox="60 60 400 400" aria-hidden="true" fill="none" stroke-linecap="round"><g stroke="#ff4b2b"><path class="r" pathLength="1" d="M256 84a172 172 0 1 1-96 29" stroke-width="30"/><path d="M118 152a172 172 0 0 1 14-16" stroke-width="22"/></g><circle cx="405" cy="418" r="15" fill="#ff4b2b"/><circle cx="440" cy="386" r="8" fill="#ff4b2b"/><g class="t" stroke="' + t + '" stroke-width="28">' + ['M190 186l-4 142', 'M234 180l2 150', 'M280 184l-3 146', 'M324 180l3 148', 'M150 292l212-76'].map((d, i) => '<path pathLength="1" style="--n:' + i + '" d="' + d + '"/>').join('') + '</g></svg>';
   const pints = (n, cls) => '<span class="pints ' + (cls || '') + '" role="img" aria-label="' + n + ' out of 5 pints">' + [1, 2, 3, 4, 5].map((i) => PINT(i <= Math.round(n))).join('') + '</span>';
 
   /* ---------------- data ---------------- */
@@ -69,17 +72,17 @@
   }
 
   /* ---------------- views ---------------- */
-  const sign = (h, p) => '<div class="signpost"><div class="bar"></div><div class="sign"><h2>' + h + '</h2>' + (p ? '<p>' + p + '</p>' : '') + '</div></div>';
-  function bubbles() { let s = ''; for (let i = 0; i < 12; i++) { const z = 5 + Math.random() * 10; s += '<i class="bub" style="left:' + (Math.random() * 100) + '%;width:' + z + 'px;height:' + z + 'px;--dx:' + (Math.random() * 30 - 15) + 'px;animation-duration:' + (5 + Math.random() * 6) + 's;animation-delay:-' + (Math.random() * 9) + 's"></i>'; } return s; }
+  const sign = (h, p) => '<div class="mat"><div><h2>' + h + '</h2>' + (p ? '<p>' + p + '</p>' : '') + '</div></div>';
+  function bubbles() { let s = ''; for (let i = 0; i < 9; i++) { const z = 40 + Math.random() * 60; s += '<i class="bub" style="left:' + (Math.random() * 100 - 6) + '%;top:' + (Math.random() * 110 - 40) + '%;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (7 + Math.random() * 7) + 's;animation-delay:-' + (Math.random() * 12) + 's"></i>'; } return s; }
   const BUB = bubbles();
   function render() {
     if (S.recover || !S.user || !S.ok) { app.innerHTML = authView(); return; }
     const wait = S.people.filter((p) => p.status === 'pending').length;
-    const tabs = [['list', 'Pubs', 'list'], ['map', 'Map', 'map'], ['on', 'What\'s on', 'cal'], ['me', 'Me', 'me']];
+    const tabs = [['list', 'Pubs', 'list'], ['map', 'Map', 'map'], ['on', 'What\'s on', 'cal'], ['tally', 'Tally', 'tally'], ['me', 'Me', 'me']];
     if (S.map) { S.map.remove(); S.map = null; }
-    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div><h1 class="brand">The Pint Club</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
-      '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + (t[0] === 'me' && wait ? '<span class="badge">' + wait + '</span>' : '') + '</button>').join('') + '</div></nav>';
-    ({ list: vList, map: vMap, on: vOn, me: vMe })[S.tab]();
+    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div class="lock">' + MARK('#fff') + '<div><h1 class="brand">' + NAME + '</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
+      '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + ((t[0] === 'me' ? wait : t[0] === 'tally' ? Y.wait() : 0) ? '<span class="badge">' + (t[0] === 'me' ? wait : Y.wait()) + '</span>' : '') + '</button>').join('') + '</div></nav>';
+    ({ list: vList, map: vMap, on: vOn, tally: Y.view, me: vMe })[S.tab]();
   }
   const SORT = { near: 'Nearest', best: 'Best rated', reviews: 'Most reviewed', known: 'Most detail', name: 'Name, A to Z' };
   /* one dropdown for all three jobs: tick many (checkbox) or tick one (radio) */
@@ -117,7 +120,7 @@
   const clr = () => (S.q || S.tags.size || S.max !== 30 || S.me ? '<button class="linkish" data-a="clear">Clear filters</button>' : '');
   function vList() { $('#view').innerHTML = filters() + '<div id="res"></div>'; S.rows = []; results(); }
   function vMap() {
-    $('#view').innerHTML = filters() + '<div id="res"></div><div class="mapbox"><div id="map"></div></div><div class="key"><span><i style="background:#e0ab45"></i>Written up</span><span><i style="background:#7fb7e6"></i>Brewery</span><span><i style="background:#c4483b"></i>Been there</span><span><i style="background:#174536"></i>Needs a visit</span></div>';
+    $('#view').innerHTML = filters() + '<div id="res"></div><div class="mapbox"><div id="map"></div></div><div class="key"><span><i class="k"></i>Written up</span><span><i class="y"></i>Brewery</span><span><i class="b"></i>Been there</span><span><i class="n"></i>Needs a visit</span></div>';
     const v = S.view || [S.me || HOME, 11];
     S.map = L.map('map', { zoomControl: false, minZoom: 5 }).setView(v[0], v[1]);
     L.control.zoom({ position: 'bottomright' }).addTo(S.map);
@@ -179,7 +182,7 @@
     const src = p.sources.map((u) => web(u)).filter(Boolean);
     show(sign(esc(p.name), esc(p.town || '') + (p.town ? ', ' : '') + mi(p.d) + (S.me ? ' from you' : ' from Bordon')) +
       '<div class="acts"><button class="btn ' + (m.been ? 'on' : '') + '" data-a="mark" data-k="been" aria-pressed="' + !!m.been + '">' + ic('check') + (m.been ? 'Been there' : 'Tick it off') + '</button><button class="btn ' + (m.want ? 'on' : '') + '" data-a="mark" data-k="want" aria-pressed="' + !!m.want + '">' + ic('heart') + (m.want ? 'On the list' : 'Want to go') + '</button>' +
-      '<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon + '">' + ic('nav') + 'Directions</a><button class="btn gilt" data-a="review">' + ic('pen') + (mine ? 'Edit review' : 'Review it') + '</button></div>' +
+      '<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon + '">' + ic('nav') + 'Directions</a><button class="btn gilt" data-a="review">' + ic('pen') + (mine ? 'Edit review' : 'Review it') + '</button><button class="btn wide" data-a="tlog" data-v="' + id + '">' + ic('tally') + 'Log a drink here</button></div>' +
       (p.blurb ? '<p style="font-size:1.1rem;margin-bottom:16px">' + esc(p.blurb) + '</p>' : '') +
       (tags.length ? '<div class="tags" style="margin:0 0 18px;font-size:.95rem">' + tags.map((k) => '<span class="' + (soft.includes(k) ? 'soft' : '') + '">' + ic(k) + T[k] + '</span>').join('') + '</div>' + (soft.length ? '<p class="small muted" style="margin-bottom:18px">Paler ones are worked out from map data, so take them with a pinch of pork scratching.</p>' : '') : '<p class="muted" style="margin-bottom:18px">Nobody has written this one up yet. Go and have a look, for science.</p>') +
       (p.ev.length ? '<section class="sec"><h3>What\'s on</h3>' + p.ev.map((e) => '<div class="ev"><span class="ic">' + ic(KI[e.kind]) + '</span><h3>' + esc(e.title) + '</h3>' + (S.owner ? '<button class="linkish small" data-a="evdel" data-v="' + e.id + '">Remove</button>' : '<span></span>') + '<p>' + esc(when(e)) + '. Listed as of ' + nice(e.checked_on) + '</p></div>').join('') + '</section>' : '') +
@@ -220,15 +223,16 @@
     else if (S.auth === 'up') h = '<form data-f="up">' + m + f('Your name', 'name', 'text', 'name', 'maxlength="80"') + f('Email', 'email', 'email', 'email') + f('Password, 8 characters or more', 'password', 'password', 'new-password', 'minlength="8"') + b('Ask to join') + go('in', 'Already in? Sign in') + '</form>';
     else if (S.auth === 'forgot') h = '<form data-f="forgot">' + m + f('Email', 'email', 'email', 'email') + b('Email me a reset link') + go('in', 'Back to sign in') + '</form>';
     else h = '<form data-f="in">' + m + f('Email', 'email', 'email', 'username') + f('Password', 'password', 'password', 'current-password') + b('Sign in') + '<div class="row">' + go('up', 'Ask to join') + go('forgot', 'Forgot password') + '</div></form>';
-    return '<main class="auth">' + sign('The Pint Club', 'Members only, no lanyards') + h + '</main>';
+    return '<main class="auth">' + MARK('#161a4a') + sign(NAME, 'Members only, no lanyards') + h + '</main>';
   }
   async function enter() {
     S.err = ''; S.prof = null; S.ok = false; S.owner = (S.user.email || '').toLowerCase() === OWNER;
     const { data, error } = await sb.rpc('pb_ok');
+    if (error && Y.offline(S.user.id)) return render();
     if (error) { S.err = 'Couldn\'t reach the pub list. Check your signal and try again.'; render(); return; }
     if (!data) { const r = await sb.from('pb_profiles').select('*').eq('user_id', S.user.id).maybeSingle(); S.prof = r.data; render(); return; }
-    try { await load(); S.ok = true; S.msg = ''; } catch (e) { S.err = 'Couldn\'t load the pubs: ' + e.message; }
-    render();
+    S.off = false; try { await Promise.all([load(), Y.load()]); S.ok = true; S.msg = ''; } catch (e) { S.err = 'Couldn\'t load the pubs: ' + e.message; }
+    render(); if (S.ok) Y.join();
   }
   const notify = (b, tok) => fetch(API + '/functions/v1/pb-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + (tok || KEY) }, body: JSON.stringify(b) }).then((r) => r.json()).catch(() => ({}));
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { S.recover = true; S.user = s && s.user; setTimeout(render); } });
@@ -240,12 +244,12 @@
   const A = {
     tab: (v) => { S.tab = v; S.dd = null; render(); scrollTo(0, 0); },
     dd: (v) => setDd(S.dd === v ? null : v),
-    ddclear: (v) => { S[v].clear(); $('#dd-' + v).querySelectorAll('input').forEach((i) => { i.checked = false; }); if (v === 'tags') { relabel(v, tagLabel()); results(); } else vOn(); },
+    ddclear: (v) => { S[v].clear(); $('#dd-' + v).querySelectorAll('input').forEach((i) => { i.checked = false; }); if (v === 'tags') { relabel(v, tagLabel()); results(); } else if (v === 'kinds') vOn(); else render(); },
     clear: () => { S.q = ''; S.tags.clear(); S.max = 30; S.me = null; S.view = null; S.sort = 'near'; setDist(); render(); },
     more: () => results(true), retry: () => results(), day: (v) => { S.day = +v; vOn(); },
     pub: (v) => openPub(+v), close: () => hide(), review: reviewForm, edit: editForm, evform: eventForm,
     auth: (v) => { S.auth = v; S.err = S.msg = ''; render(); }, recheck: () => enter(),
-    out: async () => { await sb.auth.signOut(); location.reload(); },
+    out: async () => { if (!await Y.leave()) return; await sb.auth.signOut(); location.reload(); },
     near: () => { S.view = null; if (S.me) { S.me = null; setDist(); render(); return; } if (!navigator.geolocation) return toast('Your browser won\'t share a location'); navigator.geolocation.getCurrentPosition((g) => { S.me = [g.coords.latitude, g.coords.longitude]; setDist(); render(); }, () => toast('Location is off. Allow it in your browser settings'), { timeout: 10000 }); },
     dice: async () => {
       let l; try { l = (await find({ p_sort: 'known', p_lim: 60 })).rows; } catch (e) { return toast('No signal, no pub. Try again'); }
@@ -270,7 +274,7 @@
       const { error } = await sb.from('pb_profiles').update({ status: st }).eq('user_id', v); if (error) return toast(error.message); p.status = st; render();
       if (st === 'approved') { const { data } = await sb.auth.getSession(), r = await notify({ action: 'approved', user_id: v }, data.session.access_token); toast(r.emailed ? 'They\'re in, and they\'ve been emailed' : 'They\'re in. Drop them a text, the email didn\'t send'); }
     },
-    invite: async () => { const t = 'Come and rate some pubs. Register here and I\'ll let you in: '; if (navigator.share) { try { await navigator.share({ title: 'The Pint Club', text: t, url: URL_ }); } catch (e) {} return; } try { await navigator.clipboard.writeText(t + URL_); toast('Invite copied. Paste it to a mate'); } catch (e) { toast(URL_); } }
+    invite: async () => { const t = 'Come and rate some pubs. Register here and I\'ll let you in: '; if (navigator.share) { try { await navigator.share({ title: NAME, text: t, url: URL_ }); } catch (e) {} return; } try { await navigator.clipboard.writeText(t + URL_); toast('Invite copied. Paste it to a mate'); } catch (e) { toast(URL_); } }
   };
   document.addEventListener('click', (e) => { if (e.target === sheet) return hide(); if (S.dd && !e.target.closest('.dd')) setDd(null); const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset.v, b); });
   document.addEventListener('keydown', (e) => {
@@ -288,6 +292,7 @@
   document.addEventListener('change', (e) => { const d = e.target.dataset && e.target.dataset.dd;
     if (d === 'sort') { S.sort = e.target.value; relabel(d, sortLabel()); setDd(null); results(); }
     if (d === 'tags' || d === 'kinds') { S[d][e.target.checked ? 'add' : 'delete'](e.target.value); if (d === 'tags') { relabel(d, tagLabel()); results(); } else vOn(); }
+    if (d && Y.pick(d, e.target)) return;
     if (e.target.id === 'emax') vOn(); });
 
   const F = {
@@ -313,11 +318,12 @@
     edit: async (f) => { const p = S.by[S.open], x = { blurb: f.blurb.value.trim() || null, tags_web: fTags(), website: f.website.value.trim() || null, menu_url: f.menu.value.trim() || null, drinks_url: f.drinks.value.trim() || null }; const { error } = await sb.from('pb_pubs').update(x).eq('id', p.id); if (error) throw error; put(Object.assign({ id: p.id }, x)); after(); toast('Pub saved'); },
     event: async (f) => { const d = new Date(f.on.value + 'T12:00'), q = f.freq.value, last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), n = Math.ceil(d.getDate() / 7); const { data, error } = await sb.from('pb_events').insert({ pub_id: S.open, title: f.title.value.trim(), kind: f.kind.value, freq: q, on_date: q === 'once' ? f.on.value : null, weekday: q === 'once' ? null : d.getDay(), nth: q === 'monthly' ? (n > 4 || d.getDate() + 7 > last ? -1 : n) : null, at_time: f.time.value.trim() || null, checked_on: iso(new Date()) }).select().single(); if (error) throw error; S.ev.push(data); after(); toast('Event added'); }
   };
+  const Y = window.PB_TALLY({ S, sb, $, esc, ic, toast, show, hide, sign, render, drop, iso, find, all, put, sheet, NAME, URL_, A, F, enter });
   document.addEventListener('submit', async (e) => {
     const f = e.target, k = f.dataset.f; if (!F[k]) return; e.preventDefault(); const b = f.querySelector('.btn.gilt'); b.disabled = true;
     try { await F[k](f); } catch (x) { const m = /invalid login/i.test(x.message) ? 'That email and password don\'t match.' : /not confirmed/i.test(x.message) ? 'Tap the link in your confirmation email first.' : x.message; const el = f.querySelector('.err'); if (el && !sheet.hidden) { el.textContent = m; el.hidden = false; } else { const keep = f.email && f.email.value; S.err = m; S.msg = ''; render(); const i = $('[name=email]'); if (i && keep) i.value = keep; } } finally { b.disabled = false; }
   });
 
-  (async () => { const { data } = await sb.auth.getSession(); S.user = data.session && data.session.user; if (S.recover || !S.user) render(); else await enter(); })();
+  (async () => { if (navigator.onLine === false && !S.recover && Y.offline()) return render(); const { data } = await sb.auth.getSession(); S.user = data.session && data.session.user; if (S.recover || !S.user) render(); else await enter(); })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

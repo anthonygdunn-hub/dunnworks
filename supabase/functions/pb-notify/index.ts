@@ -20,7 +20,7 @@ async function send(to: string[], subject: string, heading: string, line: string
   const key = Deno.env.get("RESEND_API_KEY");
   if (!key) return false;
   const from = Deno.env.get("NOTIFY_FROM") ?? "onboarding@resend.dev";
-  const html = `<div style="background:#0b2a22;padding:28px 16px;font-family:system-ui,sans-serif"><div style="max-width:460px;margin:0 auto;background:#123a2f;border:2px solid #d9a441;border-radius:14px;padding:24px;color:#f3ead2"><h2 style="margin:0 0 12px;color:#f0c365">${esc(heading)}</h2><p style="line-height:1.6;margin:0 0 20px">${esc(line)}</p><a href="${APP}" style="display:inline-block;background:#d9a441;color:#0b2a22;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:10px">${esc(label)}</a></div></div>`;
+  const html = `<div style="background:#e9edfb;padding:28px 16px;font-family:system-ui,sans-serif"><div style="max-width:460px;margin:0 auto;background:#ffffff;border-radius:20px;padding:24px;color:#161a4a"><h2 style="margin:0 0 12px;color:#2a35c9">${esc(heading)}</h2><p style="line-height:1.6;margin:0 0 20px">${esc(line)}</p><a href="${APP}" style="display:inline-block;background:#ff4b2b;color:#161a4a;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:99px">${esc(label)}</a></div></div>`;
   const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: `The Pint Club <${from}>`, to, subject, html, text: `${line}\n\n${APP}` }) });
   if (!r.ok) console.error("resend", r.status);
   return r.ok;
