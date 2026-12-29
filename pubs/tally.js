@@ -3,7 +3,7 @@
  * New drinks are saved on the phone first and sent when there's signal. */
 window.PB_TALLY = function (X) {
   'use strict';
-  const { S, sb, $, esc, ic, toast, show, hide, sign, render, drop, iso, find, all, sheet, NAME, URL_, A, F, enter } = X;
+  const { S, sb, $, esc, ic, toast, show, hide, sign, render, drop, iso, find, all, sheet, NAME, URL_, A, F, enter, picker } = X;
   const PT = 568, HR = 36e5, DAY = 864e5;
   const KIND = { lager: 'Lager', ale: 'Bitter or ale', pale: 'Pale or IPA', stout: 'Stout or porter', cider: 'Cider', other: 'Something else' };
   const SIZE = [[284, 'Half'], [189, 'Third'], [379, 'Two-thirds'], [568, 'Pint'], [330, '330ml'], [440, '440ml'], [500, '500ml']], SN = Object.fromEntries(SIZE);
@@ -80,11 +80,11 @@ window.PB_TALLY = function (X) {
     h += Y.seg === 'me' ? vMine() : Y.seg === 'stats' ? vStats() : '<div id="ty"><div class="empty"><div class="glass"></div></div></div>';
     const last = mine()[0];
     v.innerHTML = h + '<div class="thumb"><div><button class="btn' + (last ? '' : ' gilt') + '" data-a="tlog"' + (last ? '' : ' style="grid-column:1/-1"') + '>' + ic('plus') + 'Log a drink</button>' + (last ? '<button class="btn gilt" data-a="tagain">' + ic('again') + 'Another one</button>' : '') + '</div></div>';
-    if (Y.seg === 'groups') vGroups(); if (Y.seg === 'board') vBoard();
+    X.M.refresh(); if (Y.seg === 'groups') vGroups(); if (Y.seg === 'board') vBoard();
   };
   function vMine() {
     const all_ = mine(), yr = inside(all_, [start('year'), span('week')[1]]), wk = inside(all_, span('week')), ml = sum(yr), today = dayKey(Date.now()), dry = Y.dry.has(today), wet = all_.some((d) => dayKey(d.at) === today && !af(d)), pubs = new Set(yr.filter((d) => d.place).map((d) => d.pub_id || d.place)).size, w = waiting();
-    return (w.length ? '<section class="note"><b>Rounds you\'re in</b>' + w.map((d) => '<div class="person"><div>' + esc(Y.from[d.id] || 'A mate') + ' put a ' + esc(name(d).toLowerCase().replace(/ of .*/, '')) + (d.beer ? ' of ' + esc(d.beer) : '') + ' on your tally, ' + dayName(dayKey(d.at)).toLowerCase() + '</div><div class="row"><button class="btn gilt" data-a="tyes" data-v="' + d.id + '">I had it</button><button class="btn" data-a="tno" data-v="' + d.id + '">Not mine</button></div></div>').join('') + '</section>' : '') +
+    return X.M.nightsHtml() + (w.length ? '<section class="note"><b>Rounds you\'re in</b>' + w.map((d) => '<div class="person"><div>' + esc(Y.from[d.id] || 'A mate') + ' put a ' + esc(name(d).toLowerCase().replace(/ of .*/, '')) + (d.beer ? ' of ' + esc(d.beer) : '') + ' on your tally, ' + dayName(dayKey(d.at)).toLowerCase() + '</div><div class="row"><button class="btn gilt" data-a="tyes" data-v="' + d.id + '">I had it</button><button class="btn" data-a="tno" data-v="' + d.id + '">Not mine</button></div></div>').join('') + '</section>' : '') +
       '<div class="slab in"><p>' + start('year').getFullYear() + ' so far</p><span class="num">' + P(ml) + '</span><p>' + pw(ml) + ' in ' + plural(pubs, 'pub') + '</p><div class="trio"><div><b>' + P(sum(inside(all_, span('day')))) + '</b>today</div><div><b>' + P(sum(wk)) + '</b>this week</div><div><b>' + P(sum(inside(all_, span('month')))) + '</b>this month</div></div></div>' +
       '<section class="sec" style="border:0"><h3>This week on the slate</h3>' + (sum(wk) >= PT ? '<div class="gates" role="img" aria-label="' + Math.floor(sum(wk) / PT) + ' tally marks">' + gates(sum(wk)) + '</div>' : '<p class="muted">Clean slate so far.</p>') +
       '<div class="acts"><button class="btn ' + (dry ? 'on' : '') + '" data-a="tdry" data-v="' + today + '"' + (wet && !dry ? ' disabled' : '') + ' aria-pressed="' + dry + '">' + ic('leaf') + (dry ? 'Dry day' : wet ? 'Not dry today' : 'Mark today dry') + '</button><button class="btn" data-a="twrap">' + ic('gift') + 'My round-up</button></div></section>' +
@@ -120,9 +120,9 @@ window.PB_TALLY = function (X) {
     if (!gs.some((g) => g.id === Y.gid)) Y.gid = gs[0].id; const id = Y.gid, s = span(Y.gper === 'year' ? 'y' + start('year').getFullYear() : Y.gper);
     const { data: g, error } = await sb.rpc('pb_group_view', { p_group: id, p_from: s[0].toISOString(), p_to: s[1].toISOString() }); if (Y.gid !== id || !t.isConnected) return; if (error) return lost(error.message); Y.g = g;
     const tot = sum(g.members), max = Math.max(...g.members.map((m) => m.ml)), l = (h, a, f) => (a.length ? '<section class="sec"><h3>' + h + '</h3><div class="lb">' + a.map((x, i) => '<div><span class="rk">' + (i + 1) + '</span><span>' + esc(x.k) + '</span><span class="n">' + f(x) + '</span></div>').join('') + '</div></section>' : '');
-    t.innerHTML = '<div class="chips">' + gs.map((x) => '<button class="chip" data-a="tgroup" data-v="' + x.id + '" aria-pressed="' + (x.id === id) + '">' + esc(x.name) + '</button>').join('') + '<button class="chip" data-a="tnew">' + ic('plus') + 'New group</button></div>' +
+    t.innerHTML = '<div class="chips">' + gs.map((x) => '<button class="chip" data-a="tgroup" data-v="' + x.id + '" aria-pressed="' + (x.id === id) + '">' + esc(x.name) + '</button>').join('') + '<button class="chip" data-a="tnew">' + ic('plus') + 'New group</button></div>' + X.M.nightsHtml(id) +
       '<div class="slab in"><p>' + esc(g.name) + '</p><span class="num">' + P(tot) + '</span><p>' + pw(tot) + ' between ' + plural(g.members.length, 'person', 'people') + (g.spend != null ? ', ' + gbp(g.spend) + ' from those sharing spend' : '') + '</p></div>' + seg('tgper', { week: 'Week', month: 'Month', year: 'Year' }, Y.gper) +
-      '<div class="acts"><button class="btn" data-a="tinv">' + ic('share') + 'Invite</button><button class="btn" data-a="tround">' + ic('users') + 'Log a round</button><button class="btn" data-a="twrap" data-v="g">' + ic('gift') + 'Group round-up</button><button class="btn" data-a="tgopt">' + ic('cog') + (g.mine ? 'Manage' : 'Leave') + '</button></div>' +
+      '<div class="acts"><button class="btn gilt wide" data-a="nightg">' + ic('cal') + 'Pub tonight?</button><button class="btn" data-a="tinv">' + ic('share') + 'Invite</button><button class="btn" data-a="tround">' + ic('users') + 'Log a round</button><button class="btn" data-a="twrap" data-v="g">' + ic('gift') + 'Group round-up</button><button class="btn" data-a="tgopt">' + ic('cog') + (g.mine ? 'Manage' : 'Leave') + '</button></div>' +
       '<div class="lb">' + g.members.map((m, i) => '<div><span class="rk">' + (i + 1) + '</span><span>' + esc(m.name) + (m.me ? ' (you)' : '') + '</span><span class="n">' + P(m.ml) + '</span>' + meter(m.ml, max, m.me) + '<small>' + (m.n ? P(m.ml / weeks(m.first, s)) + ' in an average week' : 'Nothing logged') + '</small></div>').join('') + '</div>' +
       '<section class="sec" style="margin-top:18px"><h3>Who had what</h3>' + (g.feed.length ? byDay(g.feed, (d) => '<div class="dk"><b>' + esc(d.name) + ', ' + esc(name(d).charAt(0).toLowerCase() + name(d).slice(1)) + '</b><span></span><span>' + time(d.at) + (d.place ? ', ' + esc(d.place) : '') + (af(d) ? ', alcohol-free' : '') + (d.round ? ', in a round' : '') + '</span></div>') : '<p class="muted">Quiet in here. Get one in.</p>') + '</section>' + l('Group favourites', g.beers, (x) => P(x.ml)) + l('Regular haunts', g.pubs, (x) => plural(x.n, 'visit'));
   }
@@ -140,7 +140,7 @@ window.PB_TALLY = function (X) {
     Y.form = id || null; const ml = d.ml || 568, odd = !SN[ml];
     show(sign(id ? 'Change it' : 'What are you having?', id ? '' : 'Only the size matters. The rest is optional') + '<form data-f="tdrink" style="margin-top:20px"><div class="sizes" data-ml="' + ml + '">' + SIZE.concat(odd ? [[ml, ml + 'ml']] : []).map((s) => '<button type="button" class="chip" data-a="tsize" data-v="' + s[0] + '" aria-pressed="' + (s[0] === ml) + '">' + s[1] + '</button>').join('') + '</div>' +
       '<div><label class="f">Which beer?<input type="text" name="beer" data-t="beer" autocomplete="off" maxlength="60" placeholder="Start typing" value="' + esc(d.beer || '') + '"></label><div class="sug" data-s="beer" hidden></div></div>' +
-      '<div class="two"><label class="f">Type<select name="kind">' + kinds(d.kind || 'other') + '</select></label><label class="f">Strength %<input type="number" name="abv" inputmode="decimal" step="0.1" min="0" max="80" value="' + (d.abv == null ? '' : +d.abv) + '"></label></div><p class="small muted">Strengths fill in as a guess. The pump clip knows best.</p>' + placeBox(d) +
+      '<div class="two"><label class="f">Type<select name="kind">' + kinds(d.kind || 'other') + '</select></label><label class="f">Strength %<input type="number" name="abv" inputmode="decimal" step="0.1" min="0" max="80" value="' + (d.abv == null ? '' : +d.abv) + '"></label></div><p class="small muted">Strengths fill in as a guess. The pump clip knows best.</p>' + placeBox(d) + '<div>' + picker('score', 'How was it?', d.score) + '<p class="small muted">Scores show on the pub\'s page, never with your name.</p></div>' +
       '<div class="two"><label class="f">Price £<input type="number" name="price" inputmode="decimal" step="0.01" min="0" max="2000" value="' + (d.price == null ? '' : +d.price) + '"></label><label class="f">When<input type="datetime-local" name="at" required value="' + local(d.at || Date.now()) + '"></label></div><div class="err" hidden></div><button class="btn gilt block">' + (id ? 'Save changes' : 'Put it on the tally') + '</button>' + (id ? '<button type="button" class="btn bad block" data-a="tdel" data-v="' + id + '">Delete this drink</button>' : '') + '</form>');
   }
   const known = () => { const m = new Map(); mine().forEach((d) => { if (d.beer && !m.has(d.beer.toLowerCase())) m.set(d.beer.toLowerCase(), { beer: d.beer, kind: d.kind, abv: d.abv == null ? null : +d.abv }); }); BEERS.forEach((b) => { if (!m.has(b.beer.toLowerCase())) m.set(b.beer.toLowerCase(), b); }); return [...m.values()]; };
@@ -224,10 +224,10 @@ window.PB_TALLY = function (X) {
   }
   Object.assign(F, {
     tdrink: async (f) => {
-      const r = Object.assign({ ml: +f.querySelector('.sizes').dataset.ml, beer: f.beer.value.trim() || null, kind: f.kind.value, abv: num(f.abv.value), price: num(f.price.value), at: when(f.at.value) }, readPlace(f)), id = Y.form;
+      const r = Object.assign({ ml: +f.querySelector('.sizes').dataset.ml, beer: f.beer.value.trim() || null, kind: f.kind.value, abv: num(f.abv.value), price: num(f.price.value), at: when(f.at.value), score: +f.querySelector('.pick').dataset.n || null }, readPlace(f)), id = Y.form;
       if (id) { const d = Y.drinks.find((x) => x.id === id); if (d.wait) { const q = Y.q.find((x) => x.row.id === id); if (q) Object.assign(q.row, r); } else { if (S.off) throw new Error('Changing a sent drink needs signal.'); const x = await sb.from('pb_drinks').update(r).eq('id', id); if (x.error) throw x.error; } Object.assign(d, r); sortD(); keep(); flush(); }
       else { if (Y.dry.has(dayKey(r.at)) && !(r.abv != null && r.abv <= .5) && !S.off) { const k = dayKey(r.at), x = await sb.from('pb_dry').delete().eq('day', k); if (!x.error) Y.dry.delete(k); } add(r); }
-      been(r.pub_id); hide(); S.tab = 'tally'; Y.seg = 'me'; render(); scrollTo(0, 0); toast(id ? 'Changed' : name(r) + ' on the tally');
+      been(r.pub_id); hide(); S.tab = 'tally'; Y.seg = 'me'; render(); scrollTo(0, 0); X.M.check(); toast(id ? 'Changed' : name(r) + ' on the tally');
     },
     tgroup: async (f) => { Y.gid = await rpc('pb_group_new', { p_name: f.name.value.trim() }); await refresh(); hide(); render(); toast('Group started. Invite someone'); },
     tgset: async (f) => { await rpc('pb_group_set', { p_group: Y.g.id, p_name: f.name.value.trim(), p_board: f.board.checked }); await refresh(); hide(); render(); toast('Saved'); },
@@ -251,5 +251,6 @@ window.PB_TALLY = function (X) {
     const c = get('pb-g'); if (!c || S.off) return; set('pb-g', null); if (!confirm('Join this group? Everyone in it will see your totals, and your drinks unless you turn that off in Tally settings.')) return;
     try { Y.gid = await rpc('pb_group_join', { p_code: c }); await refresh(); S.tab = 'tally'; Y.seg = 'groups'; render(); toast('You\'re in the group'); } catch (e) { toast(e.message); }
   };
+  Object.assign(Y, { placeBox, readPlace, local });
   return Y;
 };

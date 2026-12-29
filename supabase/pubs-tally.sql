@@ -1,4 +1,4 @@
--- The Pint Club tally: drinks, groups, rounds, alcohol-free days. Run after pubs.sql.
+-- Boozerhound tally: drinks, groups, rounds, alcohol-free days. Run after pubs.sql.
 -- A person's drinks are readable only by them. Group totals and the leaderboard come out of the
 -- functions below, which check membership and each person's sharing choices first.
 create table public.pb_tallies (

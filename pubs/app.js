@@ -1,4 +1,4 @@
-/* The Pint Club: dunnworks.io/pubs
+/* Boozerhound: dunnworks.io/pubs
  * Private pub guide. Every read and write is limited by row level security on the pb_* tables:
  * nobody gets anything without a login Anthony has approved. The key below is the public one. */
 (function () {
@@ -6,7 +6,7 @@
   const API = 'https://acdpgarasgfhvupzsbxf.supabase.co', KEY = 'sb_publishable_OWTVpDyadL1lITnCp4gfAQ_EZxVHldY';
   const OWNER = 'info@dunnworks.io', URL_ = location.origin + '/pubs/', HOME = [51.1130, -0.8620];
   const sb = window.supabase.createClient(API, KEY, { auth: { storageKey: 'pb-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-  const NAME = 'The Pint Club';
+  const NAME = 'Boozerhound';
   const $ = (s, r) => (r || document).querySelector(s), app = $('#app'), sheet = $('#sheet');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (window.PB_ICONS[k] || '') + '</svg>';
@@ -77,11 +77,11 @@
   const BUB = bubbles();
   function render() {
     if (S.recover || !S.user || !S.ok) { app.innerHTML = authView(); return; }
-    const wait = S.people.filter((p) => p.status === 'pending').length;
+    const wait = S.people.filter((p) => p.status === 'pending').length + M.reports.length, tw = Y.wait() + M.unanswered();
     const tabs = [['list', 'Pubs', 'list'], ['map', 'Map', 'map'], ['on', 'What\'s on', 'cal'], ['tally', 'Tally', 'tally'], ['me', 'Me', 'me']];
     if (S.map) { S.map.remove(); S.map = null; }
     app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><button class="lock" data-a="home">' + MARK + '<span><span class="brand" role="heading" aria-level="1">' + NAME + '</span><span class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</span></span></button><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
-      '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + ((t[0] === 'me' ? wait : t[0] === 'tally' ? Y.wait() : 0) ? '<span class="badge">' + (t[0] === 'me' ? wait : Y.wait()) + '</span>' : '') + '</button>').join('') + '</div></nav>';
+      '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + ((t[0] === 'me' ? wait : t[0] === 'tally' ? tw : 0) ? '<span class="badge">' + (t[0] === 'me' ? wait : tw) + '</span>' : '') + '</button>').join('') + '</div></nav>';
     ({ list: vList, map: vMap, on: vOn, tally: Y.view, me: vMe })[S.tab]();
   }
   const SORT = { near: 'Nearest', best: 'Best rated', reviews: 'Most reviewed', known: 'Most detail', name: 'Name, A to Z' };
@@ -96,7 +96,7 @@
     const near = '<button class="chip" data-a="near" aria-pressed="' + !!S.me + '">' + ic('nav') + 'Near me now</button>';
     return '<div class="find"><div class="seg views" role="group" aria-label="View">' + [['list', 'List View', 'list'], ['map', 'Map View', 'map']].map((x) => '<button data-a="tab" data-v="' + x[0] + '" aria-pressed="' + (S.tab === x[0]) + '">' + ic(x[2]) + x[1] + '</button>').join('') + '</div><div class="search">' + ic('search') + '<input type="search" id="q" aria-label="Search pubs" placeholder="Pub, village, pizza, Guinness" value="' + esc(S.q) + '"></div>' +
       '<div class="dds">' + drop('tags', tagLabel(), T, (k) => S.tags.has(k), false, (k) => k) + (S.tab === 'list' ? drop('sort', sortLabel(), SORT, (k) => S.sort === k, true) : near) + '</div>' +
-      (S.tab === 'map' ? '' : '<div class="range">' + slide('max', S.max) + near + '</div>') + '</div>';
+      (S.tab === 'map' ? '' : '<div class="range">' + slide('max', S.max) + '</div><div class="chips">' + near + M.quick() + '</div>') + '</div>';
   }
   const tagLine = (p, n) => { const ks = Object.keys(T).filter((k) => p.all.has(k)).sort((a, b) => (p.sure.has(b) || p.mates.has(b)) - (p.sure.has(a) || p.mates.has(a))); return ks.length ? '<span class="tags">' + ks.slice(0, n).map((k) => '<span class="' + (p.sure.has(k) || p.mates.has(k) ? '' : 'soft') + '">' + ic(k) + T[k] + '</span>').join('') + (ks.length > n ? '<span class="soft">+' + (ks.length - n) + '</span>' : '') + '</span>' : ''; };
   const mi = (d) => (d < 10 ? d.toFixed(1) : Math.round(d)) + ' miles';
@@ -113,8 +113,8 @@
     let f; try { f = await find({ p_off: more ? S.rows.length : 0 }); } catch (e) { if (t === S.seq) { el.style.opacity = 1; el.innerHTML = '<div class="empty"><h2>Lost the signal</h2><p class="muted">The pubs didn\'t load.</p><button class="btn gilt" data-a="retry">Try again</button></div>'; } return; }
     if (t !== S.seq || !el.isConnected) return;
     const from = more ? S.rows.length : 0; S.rows = more ? S.rows.concat(f.rows) : f.rows; S.n = f.n; el.style.opacity = 1;
-    if (from) { $('.grid', el).insertAdjacentHTML('beforeend', f.rows.map(card).join('')); const b = $('[data-a=more]', el); if (b && S.rows.length >= S.n) b.remove(); return; }
-    el.innerHTML = count(S.n) + (S.rows.length ? '<div class="grid">' + S.rows.map(card).join('') + '</div>' + (S.n > S.rows.length ? '<button class="btn block" data-a="more">Show more</button>' : '') : '<div class="empty"><h2>Bone dry</h2><p class="muted">Nothing ticks all of that. Drop a filter or go a bit further.</p></div>');
+    if (from) { $('.grid', el).insertAdjacentHTML('beforeend', f.rows.map(card).join('')); const b = $('[data-a=more]', el); if (b && S.rows.length >= S.n) b.remove(); M.cards(f.rows); return; }
+    el.innerHTML = count(S.n) + (S.rows.length ? '<div class="grid">' + S.rows.map(card).join('') + '</div>' + (S.n > S.rows.length ? '<button class="btn block" data-a="more">Show more</button>' : '') : '<div class="empty"><h2>Bone dry</h2><p class="muted">Nothing ticks all of that. Drop a filter, go a bit further, or add the one we\'re missing.</p><button class="btn gilt" data-a="addpub">' + ic('plus') + 'Add a pub</button></div>'); M.cards(S.rows);
   }
   const clr = () => (S.q || S.tags.size || S.max !== 30 || S.me ? '<button class="linkish" data-a="clear">Clear filters</button>' : '');
   function vList() { $('#view').innerHTML = filters() + '<div id="res"></div>'; S.rows = []; results(); }
@@ -159,8 +159,8 @@
     $('#view').innerHTML = '<div class="stats"><div><b>' + been.length + '</b>pubs visited</div><div><b>' + mine.length + '</b>reviews</div><div><b>' + (S.total.pubs + S.total.breweries - been.length).toLocaleString('en-GB') + '</b>to go</div></div>' +
       (S.owner ? '<section class="sec"><h3>Mates</h3><p class="muted">Send the link. They register, then you let them in here.</p><div class="row" style="margin:12px 0"><button class="btn gilt" data-a="invite">' + ic('share') + 'Invite a mate</button></div>' +
         ppl.map((p) => '<div class="person"><div><b>' + esc(p.full_name || 'No name') + '</b><br><span class="small muted">' + esc(p.email) + '</span></div><div class="row">' + (p.status === 'approved' ? '<button class="btn bad" data-a="who" data-s="rejected" data-v="' + p.user_id + '">Bar them</button>' : '<button class="btn gilt" data-a="who" data-s="approved" data-v="' + p.user_id + '">Let in</button>' + (p.status === 'pending' ? '<button class="btn bad" data-a="who" data-s="rejected" data-v="' + p.user_id + '">No</button>' : '<span class="muted small">Barred</span>')) + '</div></div>').join('') + '</section>' : '') +
-      list('Want to go', want.map((x) => x.pub_id), 'Tap the heart on a pub to save it here.') + list('Been there', been.map((x) => x.pub_id), 'Nothing ticked off yet. Bit suspicious.') +
-      '<section class="sec"><p class="small muted">Pub list from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, refreshed every 30 days. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>, credited on each pub. Signed in as ' + esc(S.user.email) + '.</p><button class="btn" style="margin-top:14px" data-a="out">' + ic('out') + 'Sign out</button></section>';
+      M.me() + list('Want to go', want.map((x) => x.pub_id), 'Tap the heart on a pub to save it here.') + list('Been there', been.map((x) => x.pub_id), 'Nothing ticked off yet. Bit suspicious.') +
+      '<section class="sec"><p class="small muted">Pub list from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, refreshed every 30 days. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>, credited on each pub. Signed in as ' + esc(S.user.email) + '.</p><button class="btn" style="margin-top:14px" data-a="out">' + ic('out') + 'Sign out</button></section>'; M.meAfter();
   }
 
   /* ---------------- pub sheet ---------------- */
@@ -182,27 +182,27 @@
     const src = p.sources.map((u) => web(u)).filter(Boolean);
     show(sign(esc(p.name), esc(p.town || '') + (p.town ? ', ' : '') + mi(p.d) + (S.me ? ' from you' : ' from Bordon')) + '<div id="ph" data-p="' + id + '"></div>' +
       '<div class="acts"><button class="btn ' + (m.been ? 'on' : '') + '" data-a="mark" data-k="been" aria-pressed="' + !!m.been + '">' + ic('check') + (m.been ? 'Been there' : 'Tick it off') + '</button><button class="btn ' + (m.want ? 'on' : '') + '" data-a="mark" data-k="want" aria-pressed="' + !!m.want + '">' + ic('heart') + (m.want ? 'On the list' : 'Want to go') + '</button>' +
-      '<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon + '">' + ic('nav') + 'Directions</a><button class="btn gilt" data-a="review">' + ic('pen') + (mine ? 'Edit review' : 'Review it') + '</button><button class="btn wide" data-a="tlog" data-v="' + id + '">' + ic('tally') + 'Log a drink here</button></div>' +
+      '<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon + '">' + ic('nav') + 'Directions</a><button class="btn gilt" data-a="review">' + ic('pen') + (mine ? 'Edit review' : 'Review it') + '</button><button class="btn wide" data-a="tlog" data-v="' + id + '">' + ic('tally') + 'Log a drink here</button>' + M.pubActs(id) + '</div>' +
       (p.blurb ? '<p style="font-size:1.1rem;margin-bottom:16px">' + esc(p.blurb) + '</p>' : '') +
       (tags.length ? '<div class="tags" style="margin:0 0 18px;font-size:.95rem">' + tags.map((k) => '<span class="' + (soft.includes(k) ? 'soft' : '') + '">' + ic(k) + T[k] + '</span>').join('') + '</div>' + (soft.length ? '<p class="small muted" style="margin-bottom:18px">Paler ones are worked out from map data, so take them with a pinch of pork scratching.</p>' : '') : '<p class="muted" style="margin-bottom:18px">Nobody has written this one up yet. Go and have a look, for science.</p>') +
       (p.ev.length ? '<section class="sec"><h3>What\'s on</h3>' + p.ev.map((e) => '<div class="ev"><span class="ic">' + ic(KI[e.kind]) + '</span><h3>' + esc(e.title) + '</h3>' + (S.owner ? '<button class="linkish small" data-a="evdel" data-v="' + e.id + '">Remove</button>' : '<span></span>') + '<p>' + esc(when(e)) + '. Listed as of ' + nice(e.checked_on) + '</p></div>').join('') + '</section>' : '') +
-      foodSec(p) + '<section class="sec"><h3>Reviews</h3>' + (p.rev.length ? '<div class="row" style="margin-bottom:14px">' + pints(p.score, 'big') + '<b>' + p.score.toFixed(1) + ' from ' + p.rev.length + '</b></div><div class="scores">' + [['food', 'Food'], ['drink', 'Drink'], ['vibe', 'Vibe'], ['kids', 'Kids']].filter((x) => avg(x[0])).map((x) => '<div>' + x[1] + '<span class="meter"><i style="width:' + avg(x[0]) * 20 + '%"></i></span>' + avg(x[0]).toFixed(1) + '</div>').join('') + '</div>' + p.rev.map((r) => '<article class="rev"><div class="row"><b>' + esc(r.author) + '</b>' + pints(r.overall) + '</div>' + (r.visited_on ? '<span class="small muted">Visited ' + nice(r.visited_on) + '</span>' : '') + (r.body ? '<p>' + esc(r.body) + '</p>' : '') + '</article>').join('') : '<p class="muted">No reviews yet. First round\'s on you.</p>') + '</section>' +
+      foodSec(p) + '<section class="sec" id="bs" data-p="' + id + '"><h3>How\'s the beer?</h3><p class="muted">Asking around</p></section><section class="sec"><h3>Reviews</h3>' + (p.rev.length ? '<div class="row" style="margin-bottom:14px">' + pints(p.score, 'big') + '<b>' + p.score.toFixed(1) + ' from ' + p.rev.length + '</b></div><div class="scores">' + [['food', 'Food'], ['drink', 'Drink'], ['vibe', 'Vibe'], ['kids', 'Kids']].filter((x) => avg(x[0])).map((x) => '<div>' + x[1] + '<span class="meter"><i style="width:' + avg(x[0]) * 20 + '%"></i></span>' + avg(x[0]).toFixed(1) + '</div>').join('') + '</div>' + p.rev.map((r) => '<article class="rev"><div class="row"><b>' + esc(r.author) + '</b>' + pints(r.overall) + '</div>' + (r.visited_on ? '<span class="small muted">Visited ' + nice(r.visited_on) + '</span>' : '') + (r.body ? '<p>' + esc(r.body) + '</p>' : '') + '</article>').join('') : '<p class="muted">No reviews yet. First round\'s on you.</p>') + '</section>' +
       '<section class="sec"><h3>The details</h3><div class="facts">' + (p.street || p.postcode ? '<div>' + ic('pin') + '<span>' + esc([p.street, p.town, p.postcode].filter(Boolean).join(', ')) + '</span></div>' : '') + (p.phone ? '<div>' + ic('phone') + '<a href="tel:' + esc(p.phone.split(';')[0].replace(/[^\d+]/g, '')) + '">' + esc(p.phone.split(';')[0]) + '</a></div>' : '') + (w ? '<div>' + ic('web') + '<a target="_blank" rel="noopener noreferrer" href="' + esc(w.href) + '">' + esc(w.hostname.replace(/^www\./, '')) + '</a></div>' : '') + (p.hours ? '<div>' + ic('clock') + '<span>' + hours(p.hours) + '<br><span class="small muted">From map data, so check first</span></span></div>' : '') +
       (w ? '' : '<div>' + ic('search') + '<a target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(p.name + ' pub ' + (p.town || '')) + '">Search the web for it</a></div>') + '</div>' + (src.length ? '<p class="small muted" style="margin-top:14px">Written up from ' + src.map((u) => '<a target="_blank" rel="noopener noreferrer" href="' + esc(u.href) + '">' + esc(u.hostname.replace(/^www\./, '')) + '</a>').join(', ') + (p.researched_on ? ', ' + nice(p.researched_on) : '') + '</p>' : '') + '</section>' +
-      (S.owner ? '<section class="sec row"><button class="btn" data-a="edit">' + ic('pen') + 'Edit pub</button><button class="btn" data-a="evform">' + ic('plus') + 'Add event</button><button class="btn bad" data-a="shut">It\'s shut down</button></section>' : ''));
-    photos(p, 0);
+      (S.owner ? '<section class="sec row"><button class="btn" data-a="edit">' + ic('pen') + 'Edit pub</button><button class="btn" data-a="evform">' + ic('plus') + 'Add event</button><button class="btn bad" data-a="shut">It\'s shut down</button></section>' : M.pubTail(id)));
+    photos(p, 0); M.pubAfter(p);
   }
   /* photos come from Wikimedia Commons. The licences want the photographer named, so the credit always shows. */
   const none = (p) => '<p class="nopic">' + ic('cam') + '<span>No free photo of this one. <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.name + ' ' + (p.town || '')) + '">See it on Google Maps</a></span></p>';
   async function photos(p, n) {
-    const box = () => { const b = $('#ph'); return b && +b.dataset.p === p.id ? b : null; };
+    const box = () => { const b = $('#ph'); return b && +b.dataset.p === p.id ? b : null; }, own = await M.figs(p); if (!box()) return;
     if (!p.shots) {
-      const { data, error } = await sb.from('pb_photos').select('shots').eq('pub_id', p.id).maybeSingle(); if (!box()) return; if (error) { box().innerHTML = ''; return; }
+      const { data, error } = await sb.from('pb_photos').select('shots').eq('pub_id', p.id).maybeSingle(); if (!box()) return; if (error) { box().innerHTML = own.length ? '<div class="shots">' + own.join('') + '</div>' : ''; return; }
       if (data && data.shots) { p.shots = data.shots; p.pic = p.shots[0] && p.shots[0].t; }
-      else { if (!data && !n) sb.rpc('pb_photo_ask', { p_pub: p.id }).then(() => {}); if (n < 8) { box().innerHTML = '<p class="nopic">' + ic('cam') + 'Looking for a photo</p>'; setTimeout(() => { if (box()) photos(p, n + 1); }, 15000); } else box().innerHTML = none(p); return; }
+      else { if (!data && !n) sb.rpc('pb_photo_ask', { p_pub: p.id }).then(() => {}); if (own.length) { box().innerHTML = '<div class="shots">' + own.join('') + '</div>'; return; } if (n < 8) { box().innerHTML = '<p class="nopic">' + ic('cam') + 'Looking for a photo</p>'; setTimeout(() => { if (box()) photos(p, n + 1); }, 15000); } else box().innerHTML = none(p); return; }
     }
     const b = box(); if (!b) return; const l = p.shots.filter((x) => web(x.t) && web(x.p));
-    b.innerHTML = l.length ? '<div class="shots" tabindex="0" role="group" aria-label="Photos of ' + esc(p.name) + '">' + l.map((x, i) => '<figure><img src="' + esc(x.b || x.t) + '" alt="' + esc(p.name + (x.yr ? ' in ' + x.yr : '')) + '"' + (i ? ' loading="lazy"' : '') + '><figcaption>' + (S.owner ? '<button class="linkish" data-a="notpub" data-v="' + esc(x.f) + '">Wrong pub</button>' : '') + 'Photo: <a target="_blank" rel="noopener" href="' + esc(x.p) + '">' + esc(x.by || 'see source') + '</a>, ' + (x.lu && web(x.lu) ? '<a target="_blank" rel="noopener" href="' + esc(x.lu) + '">' + esc(x.lic) + '</a>' : esc(x.lic)) + (x.yr ? ', ' + esc(x.yr) : '') + '</figcaption></figure>').join('') + '</div>' + (l.length > 1 ? '<p class="small muted swipe">Swipe for ' + (l.length - 1) + ' more</p>' : '') : none(p);
+    const tot = l.length + own.length; b.innerHTML = tot ? '<div class="shots" tabindex="0" role="group" aria-label="Photos of ' + esc(p.name) + '">' + own.join('') + l.map((x, i) => '<figure><img src="' + esc(x.b || x.t) + '" alt="' + esc(p.name + (x.yr ? ' in ' + x.yr : '')) + '"' + (i ? ' loading="lazy"' : '') + '><figcaption>' + (S.owner ? '<button class="linkish" data-a="notpub" data-v="' + esc(x.f) + '">Wrong pub</button>' : '') + 'Photo: <a target="_blank" rel="noopener" href="' + esc(x.p) + '">' + esc(x.by || 'see source') + '</a>, ' + (x.lu && web(x.lu) ? '<a target="_blank" rel="noopener" href="' + esc(x.lu) + '">' + esc(x.lic) + '</a>' : esc(x.lic)) + (x.yr ? ', ' + esc(x.yr) : '') + '</figcaption></figure>').join('') + '</div>' + (tot > 1 ? '<p class="small muted swipe">Swipe for ' + (tot - 1) + ' more</p>' : '') : none(p);
     b.querySelectorAll('img').forEach((i) => { i.onerror = () => { i.closest('figure').remove(); if (!b.querySelector('img')) b.innerHTML = none(p); }; });
   }
   const LC = new Set(['Guinness', 'London Pride', 'Doom Bar', 'Timothy Taylor', 'Peroni', 'Madri', 'Birra Moretti', 'Camden', 'Asahi', 'Triple fff', 'Hogs Back', 'Langham', 'Abbot Ale', 'Greene King IPA', '6X', 'Tribute', 'Aspall', 'Thai']);
@@ -245,8 +245,8 @@
     if (error && Y.offline(S.user.id)) return render();
     if (error) { S.err = 'Couldn\'t reach the pub list. Check your signal and try again.'; render(); return; }
     if (!data) { const r = await sb.from('pb_profiles').select('*').eq('user_id', S.user.id).maybeSingle(); S.prof = r.data; render(); return; }
-    S.off = false; try { await Promise.all([load(), Y.load()]); S.ok = true; S.msg = ''; } catch (e) { S.err = 'Couldn\'t load the pubs: ' + e.message; }
-    render(); if (S.ok) Y.join();
+    S.off = false; try { await Promise.all([load(), Y.load(), M.load()]); S.ok = true; S.msg = ''; } catch (e) { S.err = 'Couldn\'t load the pubs: ' + e.message; }
+    render(); if (S.ok) { await Y.join(); M.join(); }
   }
   const notify = (b, tok) => fetch(API + '/functions/v1/pb-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + (tok || KEY) }, body: JSON.stringify(b) }).then((r) => r.json()).catch(() => ({}));
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { S.recover = true; S.user = s && s.user; setTimeout(render); } });
@@ -278,7 +278,7 @@
     mark: async (_, b) => {
       const id = S.open, k = b.dataset.k, m = Object.assign({ been: false, want: false }, S.marks[id]); m[k] = !m[k]; if (k === 'been' && m.been) m.want = false;
       const { error } = await sb.from('pb_marks').upsert({ user_id: S.user.id, pub_id: id, been: m.been, want: m.want, updated_at: new Date().toISOString() });
-      if (error) return toast('Not saved: ' + error.message); S.marks[id] = Object.assign(m, { pub_id: id }); after(); toast(k === 'been' ? (m.been ? 'Ticked off' : 'Unticked') : m.want ? 'Added to your list' : 'Off your list');
+      if (error) return toast('Not saved: ' + error.message); S.marks[id] = Object.assign(m, { pub_id: id }); M.towns = null; after(); M.check(); toast(k === 'been' ? (m.been ? 'Ticked off' : 'Unticked') : m.want ? 'Added to your list' : 'Off your list');
     },
     pint: (v, b) => { const p = b.parentNode, n = +p.dataset.n === +v && p.dataset.k !== 'overall' ? 0 : +v; p.dataset.n = n;[...p.children].forEach((c, i) => { c.className = i < n ? 'on' : ''; c.style.animationDelay = i * 40 + 'ms'; c.innerHTML = PINT(i < n); }); },
     ftag: (_, b) => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'),
@@ -329,12 +329,13 @@
       const { data, error } = await sb.from('pb_reviews').upsert(r, { onConflict: 'pub_id,user_id' }).select().single(); if (error) throw error;
       S.rev = S.rev.filter((x) => x.id !== data.id).concat(data); totals(S.open);
       const m = S.marks[S.open] || {}; if (!m.been) { const x = { user_id: S.user.id, pub_id: S.open, been: true, want: false }; const q = await sb.from('pb_marks').upsert(x); if (!q.error) S.marks[S.open] = x; }
-      after(); toast('Review saved');
+      after(); M.check(); toast('Review saved');
     },
     edit: async (f) => { const p = S.by[S.open], x = { blurb: f.blurb.value.trim() || null, tags_web: fTags(), website: f.website.value.trim() || null, menu_url: f.menu.value.trim() || null, drinks_url: f.drinks.value.trim() || null }; const { error } = await sb.from('pb_pubs').update(x).eq('id', p.id); if (error) throw error; put(Object.assign({ id: p.id }, x)); after(); toast('Pub saved'); },
     event: async (f) => { const d = new Date(f.on.value + 'T12:00'), q = f.freq.value, last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), n = Math.ceil(d.getDate() / 7); const { data, error } = await sb.from('pb_events').insert({ pub_id: S.open, title: f.title.value.trim(), kind: f.kind.value, freq: q, on_date: q === 'once' ? f.on.value : null, weekday: q === 'once' ? null : d.getDay(), nth: q === 'monthly' ? (n > 4 || d.getDate() + 7 > last ? -1 : n) : null, at_time: f.time.value.trim() || null, checked_on: iso(new Date()) }).select().single(); if (error) throw error; S.ev.push(data); after(); toast('Event added'); }
   };
-  const Y = window.PB_TALLY({ S, sb, $, esc, ic, toast, show, hide, sign, render, drop, iso, find, all, put, sheet, NAME, URL_, A, F, enter });
+  const CTX = { S, sb, $, esc, ic, toast, show, hide, sign, render, drop, iso, find, all, put, sheet, NAME, URL_, A, F, enter , HOME, mi, nice, web, openPub, pints, picker };
+  const Y = CTX.Y = window.PB_TALLY(CTX), M = CTX.M = window.PB_MORE(CTX);
   document.addEventListener('submit', async (e) => {
     const f = e.target, k = f.dataset.f; if (!F[k]) return; e.preventDefault(); const b = f.querySelector('.btn.gilt'); b.disabled = true;
     try { await F[k](f); } catch (x) { const m = /invalid login/i.test(x.message) ? 'That email and password don\'t match.' : /not confirmed/i.test(x.message) ? 'Tap the link in your confirmation email first.' : x.message; const el = f.querySelector('.err'); if (el && !sheet.hidden) { el.textContent = m; el.hidden = false; } else { const keep = f.email && f.email.value; S.err = m; S.msg = ''; render(); const i = $('[name=email]'); if (i && keep) i.value = keep; } } finally { b.disabled = false; }
