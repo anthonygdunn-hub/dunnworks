@@ -22,8 +22,8 @@
   const web = (u) => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x : null; } catch (e) { return null; } };
 
   const PINT = (on) => '<svg class="pint" viewBox="0 0 30 40" aria-hidden="true"><path d="M4 3h22l-2.6 34H6.6z" fill="#fff" stroke="' + (on ? '#161a4a' : '#9aa3d8') + '" stroke-width="2.5" stroke-linejoin="round"/>' + (on ? '<path class="beer" d="M6.300 11h17.400l-1.900 24.500H8.200z" fill="#ff4b2b"/>' : '') + '</svg>';
-  /* the logo: a wet glass ring round a five-bar tally. bg is what it sits on */
-  const MARK = (t) => '<svg class="mark" viewBox="60 60 400 400" aria-hidden="true" fill="none" stroke-linecap="round"><g stroke="#ff4b2b"><path class="r" pathLength="1" d="M256 84a172 172 0 1 1-96 29" stroke-width="30"/><path d="M118 152a172 172 0 0 1 14-16" stroke-width="22"/></g><circle cx="405" cy="418" r="15" fill="#ff4b2b"/><circle cx="440" cy="386" r="8" fill="#ff4b2b"/><g class="t" stroke="' + t + '" stroke-width="28">' + ['M190 186l-4 142', 'M234 180l2 150', 'M280 184l-3 146', 'M324 180l3 148', 'M150 292l212-76'].map((d, i) => '<path pathLength="1" style="--n:' + i + '" d="' + d + '"/>').join('') + '</g></svg>';
+  /* the logo: a dimpled mug with a proper head on it */
+  const MARK = '<svg class="mark" viewBox="0 0 512 512" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect width="512" height="512" rx="128" fill="#ff4b2b"/><g transform="translate(44 58)"><path class="hd" d="M282 168h30a44 44 0 0 1 44 44v52a44 44 0 0 1-44 44h-30" stroke="#161a4a" stroke-width="30"/><path d="M84 128h200v204a32 32 0 0 1-32 32H116a32 32 0 0 1-32-32z" fill="#fff"/><path class="beer" d="M84 128h200v204a32 32 0 0 1-32 32H116a32 32 0 0 1-32-32z" fill="#ffb01f"/><path d="M132 214v96M184 214v96M236 214v96" stroke="#fff" stroke-width="22"/><path d="M84 128h200v204a32 32 0 0 1-32 32H116a32 32 0 0 1-32-32z" stroke="#161a4a" stroke-width="20"/><path class="foam" d="M70 128a42 42 0 0 1 32-62a56 56 0 0 1 92-20a50 50 0 0 1 78 22a40 40 0 0 1 26 66c-8 14-28 16-38 6v30a19 19 0 0 1-38 0v-22c-20 10-44 10-62 0v2c-18 10-40 8-52-4c-12 8-30 4-38-18z" fill="#fff" stroke="#161a4a" stroke-width="20"/></g></svg>';
   const pints = (n, cls) => '<span class="pints ' + (cls || '') + '" role="img" aria-label="' + n + ' out of 5 pints">' + [1, 2, 3, 4, 5].map((i) => PINT(i <= Math.round(n))).join('') + '</span>';
 
   /* ---------------- data ---------------- */
@@ -80,7 +80,7 @@
     const wait = S.people.filter((p) => p.status === 'pending').length;
     const tabs = [['list', 'Pubs', 'list'], ['map', 'Map', 'map'], ['on', 'What\'s on', 'cal'], ['tally', 'Tally', 'tally'], ['me', 'Me', 'me']];
     if (S.map) { S.map.remove(); S.map = null; }
-    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div class="lock">' + MARK('#fff') + '<div><h1 class="brand">' + NAME + '</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
+    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div class="lock">' + MARK + '<div><h1 class="brand">' + NAME + '</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
       '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + ((t[0] === 'me' ? wait : t[0] === 'tally' ? Y.wait() : 0) ? '<span class="badge">' + (t[0] === 'me' ? wait : Y.wait()) + '</span>' : '') + '</button>').join('') + '</div></nav>';
     ({ list: vList, map: vMap, on: vOn, tally: Y.view, me: vMe })[S.tab]();
   }
@@ -223,7 +223,7 @@
     else if (S.auth === 'up') h = '<form data-f="up">' + m + f('Your name', 'name', 'text', 'name', 'maxlength="80"') + f('Email', 'email', 'email', 'email') + f('Password, 8 characters or more', 'password', 'password', 'new-password', 'minlength="8"') + b('Ask to join') + go('in', 'Already in? Sign in') + '</form>';
     else if (S.auth === 'forgot') h = '<form data-f="forgot">' + m + f('Email', 'email', 'email', 'email') + b('Email me a reset link') + go('in', 'Back to sign in') + '</form>';
     else h = '<form data-f="in">' + m + f('Email', 'email', 'email', 'username') + f('Password', 'password', 'password', 'current-password') + b('Sign in') + '<div class="row">' + go('up', 'Ask to join') + go('forgot', 'Forgot password') + '</div></form>';
-    return '<main class="auth">' + MARK('#161a4a') + sign(NAME, 'Members only, no lanyards') + h + '</main>';
+    return '<main class="auth">' + MARK + sign(NAME, 'Members only, no lanyards') + h + '</main>';
   }
   async function enter() {
     S.err = ''; S.prof = null; S.ok = false; S.owner = (S.user.email || '').toLowerCase() === OWNER;

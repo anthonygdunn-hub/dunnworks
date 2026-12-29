@@ -1,4 +1,4 @@
-/* The Pint Club: a two-colour beer mat. Cobalt and vermilion ink on white board, wet glass rings, tally marks. */
+/* The Pint Club: a two-colour beer mat. Cobalt and vermilion ink on white board, wet glass rings, a pint in a mug. */
 @font-face{font-family:'Lilita One';src:url(fonts/lilita-one.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Onest;src:url(fonts/onest.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root{--bg:#e9edfb;--card:#fff;--ink:#161a4a;--blue:#2a35c9;--blue2:#1d2699;--red:#ff4b2b;--pink:#ffd9e0;--wash:#dfe5fb;--line:#c5cef3;--mute:#555b8d;--head:'Lilita One',system-ui,sans-serif;--body:Onest,system-ui,sans-serif;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
@@ -17,7 +17,7 @@ a{color:var(--blue)}[hidden]{display:none!important}
 .top{position:relative;overflow:hidden;padding:calc(var(--sat) + 16px) 0 16px;background:var(--blue);color:#fff}
 .top .wrap{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lock{display:flex;align-items:center;gap:10px;min-width:0}.mark{width:52px;height:52px;flex:none;overflow:visible}
-.mark .r,.mark .t path{stroke-dasharray:1;animation:draw .7s .1s both ease-out}.mark .t path{animation-duration:.22s;animation-delay:calc(.7s + var(--n)*.12s)}
+.mark .beer{transform-box:fill-box;transform-origin:50% 100%;animation:fill 1s .15s both cubic-bezier(.3,.8,.3,1)}.mark .foam{transform-box:fill-box;transform-origin:50% 100%;animation:froth .55s .85s both cubic-bezier(.3,1.7,.5,1)}@keyframes froth{from{transform:scale(.3,0);opacity:0}}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .brand{font-size:clamp(1.4rem,6.2vw,2.3rem);line-height:1;color:#fff}
 .top .muted{margin-top:4px;color:#d3d9ff}
