@@ -269,4 +269,4 @@ grant execute on function public.pb_push_claim() to service_role; grant select, 
 revoke execute on function public.pb_pub_prices(bigint), public.pb_lift_set(uuid,int,text), public.pb_seat(uuid,uuid), public.pb_push_on(text,text,text), public.pb_push_off(text) from public, anon;
 grant execute on function public.pb_pub_prices(bigint), public.pb_lift_set(uuid,int,text), public.pb_seat(uuid,uuid), public.pb_push_on(text,text,text), public.pb_push_off(text) to authenticated;
 select cron.schedule('pubs-hygiene', '20 seconds', 'select public.pb_fsa_tick()');
-select cron.schedule('pubs-sites', '30 seconds', 'select public.pb_site_read(30, 25)');
+-- one-off, stopped once the write-ups were done: select cron.schedule('pubs-sites', '30 seconds', 'select public.pb_site_read(30, 25)');
