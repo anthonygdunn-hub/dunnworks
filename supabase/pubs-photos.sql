@@ -39,6 +39,18 @@ begin
   return greatest(0, s + coalesce(substring(p_file from 'geograph\.org\.uk - (\d{1,8})')::numeric, 3000000) / 5000000);
 end $$;
 
+-- "Binsted Inn" in Binsted: the file must say Binsted Inn, not just Binsted
+create function public.pb_photo_village(p_name text, p_place text, p_file text) returns boolean language plpgsql immutable set search_path = '' as $$
+declare g constant text := '(inn|pub|hotel|tavern|bar|public house|brewery|taproom|tap|club|ale house|alehouse)'; c text; t text;
+begin
+  c := regexp_replace(regexp_replace(translate(lower(p_name), '''’.', ''), '[^a-z0-9]+', ' ', 'g'), '^the ', '');
+  c := btrim(regexp_replace(c, '( ' || g || ')+ *$', ''));
+  if c = '' or translate(lower(coalesce(p_place, '')), '''’.', '') !~ ('\m' || c || '\M') then return false; end if;
+  t := regexp_replace(translate(lower(p_file), '''’.', ''), '[^a-z0-9]+', ' ', 'g');
+  return t !~ ('\m' || c || ' ' || g || '\M');
+end $$;
+revoke execute on function public.pb_photo_village(text,text,text) from public, anon, authenticated;
+
 create function public.pb_photo_tick() returns text language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
 declare j public.pb_photo_job; r record; b jsonb; v record; fs text[]; q bigint; ua constant jsonb := '{"User-Agent":"ThePintClub/1.0 (https://dunnworks.io; info@dunnworks.io)"}'; api constant text := 'https://commons.wikimedia.org/w/api.php'; done_ text := '';
@@ -52,7 +64,7 @@ begin
     end if;
     begin b := r.content::jsonb; exception when others then b := null; end;
     if r.status_code = 200 and b #>> '{error,code}' like '%too-busy%' then
-      update public.pb_photo_job set rid = null, wait_until = now() + interval '30 seconds'; return 'their search is busy';
+      update public.pb_photo_job set rid = null, wait_until = now() + interval '12 seconds'; return 'their search is busy';
     end if;
     if r.status_code is distinct from 200 or b is null or b ? 'error' then
       update public.pb_photo_job set rid = null, wait_until = now() + make_interval(secs => least(3600, 60 + coalesce(substring(r.headers ->> 'retry-after' from '^\d{1,5}$')::int, 60)));
@@ -62,18 +74,18 @@ begin
       select * into v from public.pb_pubs where id = j.pub_id;
       if found then
         select coalesce(array_agg(f order by s desc), '{}') into fs from (
-          select e ->> 'title' f, public.pb_photo_score(v.name, e ->> 'title', (e ->> 'dist')::numeric) s
-          from jsonb_array_elements(coalesce(b -> 'query' -> 'geosearch', '[]')) e where e ->> 'title' ~* '\.(jpe?g|png|webp)$' order by 2 desc limit 4) z where s > 0;
+          select e ->> 'title' f, max(public.pb_photo_score(v.name, e ->> 'title', (e ->> 'dist')::numeric)) s
+          from jsonb_array_elements(coalesce(b -> 'query' -> 'geosearch', '[]')) e where e ->> 'title' ~* '\.(jpe?g|png|webp)$' and not public.pb_photo_village(v.name, concat_ws(' ', v.town, v.street), e ->> 'title') group by 1 order by 2 desc limit 4) z where s > 0;
         insert into public.pb_photos(pub_id, found, shots) values (v.id, fs, case when fs = '{}' then '[]'::jsonb end)
           on conflict (pub_id) do update set found = excluded.found, shots = case when excluded.found = '{}' then '[]'::jsonb when excluded.found = pb_photos.found then pb_photos.shots end, checked_at = now();
       end if;
       delete from public.pb_photo_want where pub_id = j.pub_id;
     else
       with i as (select x ->> 'title' f, x -> 'imageinfo' -> 0 ii from jsonb_array_elements(coalesce(b -> 'query' -> 'pages', '[]')) x where x ? 'imageinfo'),
-      s as (select f, jsonb_build_object('f', f, 't', ii ->> 'thumburl', 'b', case when (ii ->> 'width')::int <= 1100 then ii ->> 'url' else replace(ii ->> 'thumburl', '/500px-', '/960px-') end, 'p', ii ->> 'descriptionurl',
-          'by', left(btrim(regexp_replace(regexp_replace(coalesce(ii #>> '{extmetadata,Attribution,value}', ii #>> '{extmetadata,Artist,value}', ''), '<[^>]*>', '', 'g'), '\s+', ' ', 'g')), 80),
+      s as (select f, jsonb_build_object('f', f, 't', ii ->> 'thumburl', 'b', case when (ii ->> 'width')::int <= 1100 then ii ->> 'url' else coalesce(ii #>> '{responsiveUrls,2}', ii ->> 'thumburl') end, 'p', ii ->> 'descriptionurl',
+          'by', left(btrim(regexp_replace(regexp_replace(coalesce(ii #>> '{extmetadata,Attribution,value}', ii #>> '{extmetadata,Artist,value}', ''), '<[^>]*>|&nbsp;|&#160;', ' ', 'g'), '\s+', ' ', 'g')), 80),
           'lic', left(ii #>> '{extmetadata,LicenseShortName,value}', 40), 'lu', ii #>> '{extmetadata,LicenseUrl,value}', 'yr', substring(ii #>> '{extmetadata,DateTimeOriginal,value}' from '(19\d\d|20\d\d)')) o
-        from i where ii ->> 'thumburl' like 'https://upload.wikimedia.org/%' and ii #>> '{extmetadata,LicenseShortName,value}' is not null)
+        from i where ii ->> 'thumburl' ~ '^https://(upload|thumb)\.wikimedia\.org/' and ii #>> '{extmetadata,LicenseShortName,value}' is not null)
       update public.pb_photos ph set shots = coalesce((select jsonb_agg(s.o order by u.n) from unnest(ph.found) with ordinality u(f, n) join s on s.f = u.f where u.f <> all (ph.hidden)), '[]')
       where ph.shots is null and ph.found <@ j.files;
     end if;
