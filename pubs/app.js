@@ -80,7 +80,7 @@
     const wait = S.people.filter((p) => p.status === 'pending').length;
     const tabs = [['list', 'Pubs', 'list'], ['map', 'Map', 'map'], ['on', 'What\'s on', 'cal'], ['tally', 'Tally', 'tally'], ['me', 'Me', 'me']];
     if (S.map) { S.map.remove(); S.map = null; }
-    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div class="lock">' + MARK + '<div><h1 class="brand">' + NAME + '</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
+    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><button class="lock" data-a="home">' + MARK + '<span><span class="brand" role="heading" aria-level="1">' + NAME + '</span><span class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</span></span></button><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
       '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + ((t[0] === 'me' ? wait : t[0] === 'tally' ? Y.wait() : 0) ? '<span class="badge">' + (t[0] === 'me' ? wait : Y.wait()) + '</span>' : '') + '</button>').join('') + '</div></nav>';
     ({ list: vList, map: vMap, on: vOn, tally: Y.view, me: vMe })[S.tab]();
   }
@@ -93,17 +93,16 @@
   const setDd = (id) => { S.dd = id; document.querySelectorAll('.dd').forEach((d) => { const b = $('.ddb', d), o = b.dataset.v === id; d.classList.toggle('open', o); b.setAttribute('aria-expanded', o); }); };
   const relabel = (id, t) => { const b = $('.ddb[data-v=' + id + ']'); if (b) b.firstChild.textContent = t; };
   function filters() {
-    return '<div class="find"><div class="search">' + ic('search') + '<input type="search" id="q" aria-label="Search pubs" placeholder="Pub, village, pizza, Guinness" value="' + esc(S.q) + '"></div>' +
-      '<div class="dds">' + drop('tags', tagLabel(), T, (k) => S.tags.has(k), false, (k) => k) + (S.tab === 'list' ? drop('sort', sortLabel(), SORT, (k) => S.sort === k, true) : '') + '</div>' +
-      '<div class="range">' + (S.tab === 'map' ? '' : slide('max', S.max)) +
-      '<button class="chip" data-a="near" aria-pressed="' + !!S.me + '">' + ic('nav') + 'Near me now</button>' +
-      '</div></div>';
+    const near = '<button class="chip" data-a="near" aria-pressed="' + !!S.me + '">' + ic('nav') + 'Near me now</button>';
+    return '<div class="find"><div class="seg views" role="group" aria-label="View">' + [['list', 'List View', 'list'], ['map', 'Map View', 'map']].map((x) => '<button data-a="tab" data-v="' + x[0] + '" aria-pressed="' + (S.tab === x[0]) + '">' + ic(x[2]) + x[1] + '</button>').join('') + '</div><div class="search">' + ic('search') + '<input type="search" id="q" aria-label="Search pubs" placeholder="Pub, village, pizza, Guinness" value="' + esc(S.q) + '"></div>' +
+      '<div class="dds">' + drop('tags', tagLabel(), T, (k) => S.tags.has(k), false, (k) => k) + (S.tab === 'list' ? drop('sort', sortLabel(), SORT, (k) => S.sort === k, true) : near) + '</div>' +
+      (S.tab === 'map' ? '' : '<div class="range">' + slide('max', S.max) + near + '</div>') + '</div>';
   }
   const tagLine = (p, n) => { const ks = Object.keys(T).filter((k) => p.all.has(k)).sort((a, b) => (p.sure.has(b) || p.mates.has(b)) - (p.sure.has(a) || p.mates.has(a))); return ks.length ? '<span class="tags">' + ks.slice(0, n).map((k) => '<span class="' + (p.sure.has(k) || p.mates.has(k) ? '' : 'soft') + '">' + ic(k) + T[k] + '</span>').join('') + (ks.length > n ? '<span class="soft">+' + (ks.length - n) + '</span>' : '') + '</span>' : ''; };
   const mi = (d) => (d < 10 ? d.toFixed(1) : Math.round(d)) + ' miles';
   function card(p, i) {
     const m = S.marks[p.id] || {};
-    return '<button class="card in" style="animation-delay:' + Math.min(i % 30, 10) * 35 + 'ms" data-a="pub" data-v="' + p.id + '"><h3>' + esc(p.name) + '</h3><span class="flags">' + (m.been ? ic('check') : '') + (m.want ? ic('heart') : '') + '</span>' +
+    return '<button class="card in" style="animation-delay:' + Math.min(i % 30, 10) * 35 + 'ms" data-a="pub" data-v="' + p.id + '">' + (p.pic ? '<img class="pic" src="' + esc(p.pic) + '" alt="" loading="lazy" decoding="async">' : '') + '<h3>' + esc(p.name) + '</h3><span class="flags">' + (m.been ? ic('check') : '') + (m.want ? ic('heart') : '') + '</span>' +
       '<span class="meta">' + (p.kind === 'brewery' ? 'Brewery, ' : '') + esc(p.town || '') + (p.town ? ', ' : '') + mi(p.d) + (p.n_reviews ? ' &nbsp;' + pints(p.score) : '') + '</span>' + (p.blurb ? '<span class="bl">' + esc(p.blurb) + '</span>' : '') + tagLine(p, 4) + '</button>';
   }
   const count = (n, w) => '<div class="count"><b>' + n.toLocaleString('en-GB') + ' ' + (S.tags.has('brewery') ? (n === 1 ? 'place' : 'places') : n === 1 ? 'pub' : 'pubs') + (w || '') + '</b>' + clr() + '</div>';
@@ -121,14 +120,15 @@
   function vList() { $('#view').innerHTML = filters() + '<div id="res"></div>'; S.rows = []; results(); }
   function vMap() {
     $('#view').innerHTML = filters() + '<div id="res"></div><div class="mapbox"><div id="map"></div></div><div class="key"><span><i class="k"></i>Written up</span><span><i class="y"></i>Brewery</span><span><i class="b"></i>Been there</span><span><i class="n"></i>Needs a visit</span></div>';
-    const v = S.view || [S.me || HOME, 11];
-    S.map = L.map('map', { zoomControl: false, minZoom: 5 }).setView(v[0], v[1]);
+    S.map = L.map('map', { zoomControl: false, minZoom: 5 }); if (S.view) S.map.setView(S.view[0], S.view[1]); else fitMap();
     L.control.zoom({ position: 'bottomright' }).addTo(S.map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(S.map);
     S.layer = L.layerGroup().addTo(S.map);
     S.map.on('moveend', () => { if (!S.map) return; S.view = [S.map.getCenter(), S.map.getZoom()]; soon(pins); });
     pins();
   }
+  /* the map opens on everything inside the distance slider */
+  function fitMap() { const c = S.me || HOME, a = S.max / 69, o = a / Math.cos(c[0] * Math.PI / 180); S.map.fitBounds([[c[0] - a, c[1] - o], [c[0] + a, c[1] + o]], { animate: false }); }
   async function pins() {
     if (!S.map) return;
     const t = ++S.seq, m = S.map, b = m.getBounds().pad(.1), z = m.getZoom();
@@ -160,7 +160,7 @@
       (S.owner ? '<section class="sec"><h3>Mates</h3><p class="muted">Send the link. They register, then you let them in here.</p><div class="row" style="margin:12px 0"><button class="btn gilt" data-a="invite">' + ic('share') + 'Invite a mate</button></div>' +
         ppl.map((p) => '<div class="person"><div><b>' + esc(p.full_name || 'No name') + '</b><br><span class="small muted">' + esc(p.email) + '</span></div><div class="row">' + (p.status === 'approved' ? '<button class="btn bad" data-a="who" data-s="rejected" data-v="' + p.user_id + '">Bar them</button>' : '<button class="btn gilt" data-a="who" data-s="approved" data-v="' + p.user_id + '">Let in</button>' + (p.status === 'pending' ? '<button class="btn bad" data-a="who" data-s="rejected" data-v="' + p.user_id + '">No</button>' : '<span class="muted small">Barred</span>')) + '</div></div>').join('') + '</section>' : '') +
       list('Want to go', want.map((x) => x.pub_id), 'Tap the heart on a pub to save it here.') + list('Been there', been.map((x) => x.pub_id), 'Nothing ticked off yet. Bit suspicious.') +
-      '<section class="sec"><p class="small muted">Pub list from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, refreshed every 30 days. Signed in as ' + esc(S.user.email) + '.</p><button class="btn" style="margin-top:14px" data-a="out">' + ic('out') + 'Sign out</button></section>';
+      '<section class="sec"><p class="small muted">Pub list from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, refreshed every 30 days. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>, credited on each pub. Signed in as ' + esc(S.user.email) + '.</p><button class="btn" style="margin-top:14px" data-a="out">' + ic('out') + 'Sign out</button></section>';
   }
 
   /* ---------------- pub sheet ---------------- */
@@ -180,7 +180,7 @@
     const avg = (k) => { const a = p.rev.map((r) => r[k]).filter(Boolean); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; };
     const tags = Object.keys(T).filter((k) => p.all.has(k)), soft = tags.filter((k) => !p.sure.has(k) && !p.mates.has(k));
     const src = p.sources.map((u) => web(u)).filter(Boolean);
-    show(sign(esc(p.name), esc(p.town || '') + (p.town ? ', ' : '') + mi(p.d) + (S.me ? ' from you' : ' from Bordon')) +
+    show(sign(esc(p.name), esc(p.town || '') + (p.town ? ', ' : '') + mi(p.d) + (S.me ? ' from you' : ' from Bordon')) + '<div id="ph" data-p="' + id + '"></div>' +
       '<div class="acts"><button class="btn ' + (m.been ? 'on' : '') + '" data-a="mark" data-k="been" aria-pressed="' + !!m.been + '">' + ic('check') + (m.been ? 'Been there' : 'Tick it off') + '</button><button class="btn ' + (m.want ? 'on' : '') + '" data-a="mark" data-k="want" aria-pressed="' + !!m.want + '">' + ic('heart') + (m.want ? 'On the list' : 'Want to go') + '</button>' +
       '<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon + '">' + ic('nav') + 'Directions</a><button class="btn gilt" data-a="review">' + ic('pen') + (mine ? 'Edit review' : 'Review it') + '</button><button class="btn wide" data-a="tlog" data-v="' + id + '">' + ic('tally') + 'Log a drink here</button></div>' +
       (p.blurb ? '<p style="font-size:1.1rem;margin-bottom:16px">' + esc(p.blurb) + '</p>' : '') +
@@ -190,6 +190,20 @@
       '<section class="sec"><h3>The details</h3><div class="facts">' + (p.street || p.postcode ? '<div>' + ic('pin') + '<span>' + esc([p.street, p.town, p.postcode].filter(Boolean).join(', ')) + '</span></div>' : '') + (p.phone ? '<div>' + ic('phone') + '<a href="tel:' + esc(p.phone.split(';')[0].replace(/[^\d+]/g, '')) + '">' + esc(p.phone.split(';')[0]) + '</a></div>' : '') + (w ? '<div>' + ic('web') + '<a target="_blank" rel="noopener noreferrer" href="' + esc(w.href) + '">' + esc(w.hostname.replace(/^www\./, '')) + '</a></div>' : '') + (p.hours ? '<div>' + ic('clock') + '<span>' + hours(p.hours) + '<br><span class="small muted">From map data, so check first</span></span></div>' : '') +
       (w ? '' : '<div>' + ic('search') + '<a target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(p.name + ' pub ' + (p.town || '')) + '">Search the web for it</a></div>') + '</div>' + (src.length ? '<p class="small muted" style="margin-top:14px">Written up from ' + src.map((u) => '<a target="_blank" rel="noopener noreferrer" href="' + esc(u.href) + '">' + esc(u.hostname.replace(/^www\./, '')) + '</a>').join(', ') + (p.researched_on ? ', ' + nice(p.researched_on) : '') + '</p>' : '') + '</section>' +
       (S.owner ? '<section class="sec row"><button class="btn" data-a="edit">' + ic('pen') + 'Edit pub</button><button class="btn" data-a="evform">' + ic('plus') + 'Add event</button><button class="btn bad" data-a="shut">It\'s shut down</button></section>' : ''));
+    photos(p, 0);
+  }
+  /* photos come from Wikimedia Commons. The licences want the photographer named, so the credit always shows. */
+  const none = (p) => '<p class="nopic">' + ic('cam') + '<span>No free photo of this one. <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.name + ' ' + (p.town || '')) + '">See it on Google Maps</a></span></p>';
+  async function photos(p, n) {
+    const box = () => { const b = $('#ph'); return b && +b.dataset.p === p.id ? b : null; };
+    if (!p.shots) {
+      const { data, error } = await sb.from('pb_photos').select('shots').eq('pub_id', p.id).maybeSingle(); if (!box()) return; if (error) { box().innerHTML = ''; return; }
+      if (data && data.shots) { p.shots = data.shots; p.pic = p.shots[0] && p.shots[0].t; }
+      else { if (!data && !n) sb.rpc('pb_photo_ask', { p_pub: p.id }).then(() => {}); if (n < 8) { box().innerHTML = '<p class="nopic">' + ic('cam') + 'Looking for a photo</p>'; setTimeout(() => { if (box()) photos(p, n + 1); }, 15000); } else box().innerHTML = none(p); return; }
+    }
+    const b = box(); if (!b) return; const l = p.shots.filter((x) => web(x.t) && web(x.p));
+    b.innerHTML = l.length ? '<div class="shots" tabindex="0" role="group" aria-label="Photos of ' + esc(p.name) + '">' + l.map((x, i) => '<figure><img src="' + esc(x.b || x.t) + '" alt="' + esc(p.name + (x.yr ? ' in ' + x.yr : '')) + '"' + (i ? ' loading="lazy"' : '') + '><figcaption>' + (S.owner ? '<button class="linkish" data-a="notpub" data-v="' + esc(x.f) + '">Wrong pub</button>' : '') + 'Photo: <a target="_blank" rel="noopener" href="' + esc(x.p) + '">' + esc(x.by || 'see source') + '</a>, ' + (x.lu && web(x.lu) ? '<a target="_blank" rel="noopener" href="' + esc(x.lu) + '">' + esc(x.lic) + '</a>' : esc(x.lic)) + (x.yr ? ', ' + esc(x.yr) : '') + '</figcaption></figure>').join('') + '</div>' + (l.length > 1 ? '<p class="small muted swipe">Swipe for ' + (l.length - 1) + ' more</p>' : '') : none(p);
+    b.querySelectorAll('img').forEach((i) => { i.onerror = () => { i.closest('figure').remove(); if (!b.querySelector('img')) b.innerHTML = none(p); }; });
   }
   const LC = new Set(['Guinness', 'London Pride', 'Doom Bar', 'Timothy Taylor', 'Peroni', 'Madri', 'Birra Moretti', 'Camden', 'Asahi', 'Triple fff', 'Hogs Back', 'Langham', 'Abbot Ale', 'Greene King IPA', '6X', 'Tribute', 'Aspall', 'Thai']);
   const listed = (l) => { const s = l.map((x) => (LC.has(x) ? x : x === 'Sunday roasts' ? x : x.toLowerCase())).join(', '); return esc(s.charAt(0).toUpperCase() + s.slice(1)); };
@@ -242,10 +256,12 @@
   /* ---------------- actions ---------------- */
   const after = () => { const keep = S.open; render(); if (keep) openPub(keep); };
   const A = {
+    home: () => { hide(); S.tab = 'list'; S.dd = null; A.clear(); scrollTo(0, 0); },
     tab: (v) => { S.tab = v; S.dd = null; render(); scrollTo(0, 0); },
     dd: (v) => setDd(S.dd === v ? null : v),
     ddclear: (v) => { S[v].clear(); $('#dd-' + v).querySelectorAll('input').forEach((i) => { i.checked = false; }); if (v === 'tags') { relabel(v, tagLabel()); results(); } else if (v === 'kinds') vOn(); else render(); },
     clear: () => { S.q = ''; S.tags.clear(); S.max = 30; S.me = null; S.view = null; S.sort = 'near'; setDist(); render(); },
+    notpub: async (v) => { const p = S.by[S.open]; if (!confirm('Take this photo off ' + p.name + '?')) return; const r = await sb.rpc('pb_photo_hide', { p_pub: p.id, p_file: v }); if (r.error) return toast(r.error.message); p.shots = p.shots.filter((y) => y.f !== v); p.pic = p.shots[0] && p.shots[0].t; photos(p, 0); toast('Photo removed'); },
     more: () => results(true), retry: () => results(), day: (v) => { S.day = +v; vOn(); },
     pub: (v) => openPub(+v), close: () => hide(), review: reviewForm, edit: editForm, evform: eventForm,
     auth: (v) => { S.auth = v; S.err = S.msg = ''; render(); }, recheck: () => enter(),
@@ -286,7 +302,7 @@
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'q') { S.q = t.value; soon(() => results()); }
-    if (t.id === 'max') { S.max = STEPS[t.value]; $('#maxv').textContent = far(S.max); soon(() => results()); }
+    if (t.id === 'max') { S.max = STEPS[t.value]; $('#maxv').textContent = far(S.max); S.view = null; soon(() => { if (S.map) fitMap(); results(); }); }
     if (t.id === 'emax') { S.evMax = STEPS[t.value]; $('#emaxv').textContent = far(S.evMax); }
   });
   document.addEventListener('change', (e) => { const d = e.target.dataset && e.target.dataset.dd;
