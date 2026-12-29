@@ -1,4 +1,4 @@
-/* Down the Pub: dunnworks.io/pubs
+/* The Pint Club: dunnworks.io/pubs
  * Private pub guide. Every read and write is limited by row level security on the pb_* tables:
  * nobody gets anything without a login Anthony has approved. The key below is the public one. */
 (function () {
@@ -77,7 +77,7 @@
     const wait = S.people.filter((p) => p.status === 'pending').length;
     const tabs = [['list', 'Pubs', 'list'], ['map', 'Map', 'map'], ['on', 'What\'s on', 'cal'], ['me', 'Me', 'me']];
     if (S.map) { S.map.remove(); S.map = null; }
-    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div><h1 class="brand">Down the Pub</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
+    app.innerHTML = '<header class="top">' + BUB + '<div class="wrap"><div><h1 class="brand">The Pint Club</h1><p class="muted small">' + S.total.pubs.toLocaleString('en-GB') + ' pubs and ' + S.total.breweries.toLocaleString('en-GB') + ' breweries</p></div><button class="btn gilt" data-a="dice">' + ic('dice') + 'Pick one</button></div></header>' +
       '<main class="wrap" id="view"></main><nav class="tabs" aria-label="Sections"><div>' + tabs.map((t) => '<button data-a="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + (t[0] === 'me' && wait ? '<span class="badge">' + wait + '</span>' : '') + '</button>').join('') + '</div></nav>';
     ({ list: vList, map: vMap, on: vOn, me: vMe })[S.tab]();
   }
@@ -220,7 +220,7 @@
     else if (S.auth === 'up') h = '<form data-f="up">' + m + f('Your name', 'name', 'text', 'name', 'maxlength="80"') + f('Email', 'email', 'email', 'email') + f('Password, 8 characters or more', 'password', 'password', 'new-password', 'minlength="8"') + b('Ask to join') + go('in', 'Already in? Sign in') + '</form>';
     else if (S.auth === 'forgot') h = '<form data-f="forgot">' + m + f('Email', 'email', 'email', 'email') + b('Email me a reset link') + go('in', 'Back to sign in') + '</form>';
     else h = '<form data-f="in">' + m + f('Email', 'email', 'email', 'username') + f('Password', 'password', 'password', 'current-password') + b('Sign in') + '<div class="row">' + go('up', 'Ask to join') + go('forgot', 'Forgot password') + '</div></form>';
-    return '<main class="auth">' + sign('Down the Pub', 'Members only, no lanyards') + h + '</main>';
+    return '<main class="auth">' + sign('The Pint Club', 'Members only, no lanyards') + h + '</main>';
   }
   async function enter() {
     S.err = ''; S.prof = null; S.ok = false; S.owner = (S.user.email || '').toLowerCase() === OWNER;
@@ -270,7 +270,7 @@
       const { error } = await sb.from('pb_profiles').update({ status: st }).eq('user_id', v); if (error) return toast(error.message); p.status = st; render();
       if (st === 'approved') { const { data } = await sb.auth.getSession(), r = await notify({ action: 'approved', user_id: v }, data.session.access_token); toast(r.emailed ? 'They\'re in, and they\'ve been emailed' : 'They\'re in. Drop them a text, the email didn\'t send'); }
     },
-    invite: async () => { const t = 'Come and rate some pubs. Register here and I\'ll let you in: '; if (navigator.share) { try { await navigator.share({ title: 'Down the Pub', text: t, url: URL_ }); } catch (e) {} return; } try { await navigator.clipboard.writeText(t + URL_); toast('Invite copied. Paste it to a mate'); } catch (e) { toast(URL_); } }
+    invite: async () => { const t = 'Come and rate some pubs. Register here and I\'ll let you in: '; if (navigator.share) { try { await navigator.share({ title: 'The Pint Club', text: t, url: URL_ }); } catch (e) {} return; } try { await navigator.clipboard.writeText(t + URL_); toast('Invite copied. Paste it to a mate'); } catch (e) { toast(URL_); } }
   };
   document.addEventListener('click', (e) => { if (e.target === sheet) return hide(); if (S.dd && !e.target.closest('.dd')) setDd(null); const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset.v, b); });
   document.addEventListener('keydown', (e) => {

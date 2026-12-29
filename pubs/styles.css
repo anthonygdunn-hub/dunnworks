@@ -1,4 +1,4 @@
-/* Down the Pub: glazed bottle-green tile, gilt lettering, cream paper */
+/* The Pint Club: glazed bottle-green tile, gilt lettering, cream paper */
 :root{--tile:#0b2a22;--tile2:#103529;--tile3:#174536;--line:#28594a;--gilt:#e0ab45;--gilt2:#f5cf7a;--cream:#f6edd6;--mute:#a9c2b5;--ox:#c4483b;--ink:#14231d;--head:'Caprasimo',Georgia,serif;--body:'Figtree',system-ui,sans-serif;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scrollbar-color:var(--line) var(--tile)}
 body{margin:0;background:var(--tile);color:var(--cream);font:400 1rem/1.5 var(--body);min-height:100dvh;overflow-x:clip;overscroll-behavior:none}
