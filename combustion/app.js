@@ -62,7 +62,7 @@
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === 'light' ? '#f3f4ee' : '#070907';
     document.querySelectorAll('.theme button').forEach((b) => b.classList.toggle('on', b.dataset.theme === t));
   }
-  const themeToggle = () => `<div class="theme" role="group" aria-label="Light or dark view">
+  const themeToggle = () => `<div class="theme" data-tour="theme" role="group" aria-label="Light or dark view">
     <button data-theme="light" class="${theme() === 'light' ? 'on' : ''}" aria-label="Light view">${ic('sun')}<span class="lb">Light</span></button>
     <button data-theme="dark" class="${theme() === 'dark' ? 'on' : ''}" aria-label="Dark view">${ic('moon')}<span class="lb">Dark</span></button></div>`;
 
@@ -96,7 +96,7 @@
   // ------------------------------------------------------------------ routing
   function route() {
     const h = (location.hash || '#home').slice(1).split('/');
-    S.view = h[0] || 'home'; S.param = h[1] || null; render(); window.scrollTo(0, 0);
+    S.view = h[0] || 'home'; S.param = h[1] || null; render(); window.scrollTo(0, 0); if (window.CCHELP) window.CCHELP.onRoute();
   }
   window.addEventListener('hashchange', route);
   const go = (h) => { if (location.hash === '#' + h) route(); else location.hash = h; };
@@ -110,15 +110,15 @@
     return `<div class="shell">
       <aside class="side"><a class="brand" href="#home"><img src="icons/logo.webp" alt="Combustion Consulting"><span>CRM</span></a>
         <nav class="nav">${NAV.map(([k, l, i]) => `<button data-go="${k}" class="${v === k ? 'on' : ''}">${ic(i)}${l}${badge(k)}</button>`).join('')}</nav>
-        <div class="side-foot">${themeToggle()}
+        <div class="side-foot"><button class="helpbtn" data-act="help" data-tour="help"><span class="qm">?</span>Help & Ask Claude</button>${themeToggle()}
           <div class="who"><div class="av">${esc(myName().slice(0, 1).toUpperCase())}</div><div style="min-width:0;flex:1"><b>${esc(myName())}</b><small>${esc(S.me.email)}</small></div></div>
-          <button class="signout" data-act="signOut">${ic('out')}Log out</button></div></aside>
-      <header class="mtop"><img src="icons/logo.webp" alt="Combustion Consulting"><div class="grow"></div>${themeToggle()}<button class="mout" data-act="signOut" aria-label="Log out">${ic('out')}</button></header>
+          <button class="signout" data-act="signOut" data-tour="logout">${ic('out')}Log out</button></div></aside>
+      <header class="mtop"><img src="icons/logo.webp" alt="Combustion Consulting"><div class="grow"></div><button class="mhelp" data-act="help" aria-label="Help">?</button>${themeToggle()}<button class="mout" data-act="signOut" data-tour="logout" aria-label="Log out">${ic('out')}</button></header>
       <main class="main">${inner}</main>
       <nav class="bnav">${BNAV.map(([k, l, i]) => `<button data-go="${k}" class="${v === k || (k === 'more' && ['contacts', 'reports'].includes(v)) ? 'on' : ''}">${ic(i)}${l}${badge(k)}</button>`).join('')}</nav></div>`;
   }
   const top = (title, sub, actions) => `<div class="top"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="grow"></div>
-    <div class="search"><span>${ic('search')}</span><input type="search" id="q" placeholder="Search accounts, people, deals" autocomplete="off"><div class="search-results" id="qr" hidden></div></div>${actions || ''}</div>`;
+    <div class="search" data-tour="search"><span>${ic('search')}</span><input type="search" id="q" placeholder="Search accounts, people, deals" autocomplete="off"><div class="search-results" id="qr" hidden></div></div>${actions || ''}</div>`;
 
   function render() {
     if (!S.session) return renderAuth();
@@ -174,9 +174,9 @@
   function vPipeline() {
     const p = S.filt.pipePri;
     const deals = S.deals.filter((d) => { const a = acc(d.account_id); return p === 'all' || (a && (a.priority || 'Inbound') === p) || (p === 'Inbound' && a && !a.priority); });
-    return top('Pipeline', `${S.deals.filter((d) => OPEN.includes(d.stage)).length} open deals · drag a card to move it`, `<button class="btn" data-act="newDeal">${ic('plus')}Deal</button>`) +
-      `<div class="filters">${[['all', 'Everything'], ['A', 'Priority A'], ['B', 'Priority B'], ['Inbound', 'Inbound']].map(([k, l]) => `<button class="chip ${p === k ? 'on' : ''}" data-act="pipePri" data-v="${k}">${l}</button>`).join('')}</div>
-      <div class="board">${STAGES.map((s) => { const ds = deals.filter((d) => d.stage === s).sort((x, y) => priRank((acc(x.account_id) || {}).priority) - priRank((acc(y.account_id) || {}).priority) || (x.next_step_date || '9').localeCompare(y.next_step_date || '9'));
+    return top('Pipeline', `${S.deals.filter((d) => OPEN.includes(d.stage)).length} open deals · drag a card to move it`, `<button class="btn" data-act="newDeal" data-tour="new-deal">${ic('plus')}Deal</button>`) +
+      `<div class="filters" data-tour="pipeline-filters">${[['all', 'Everything'], ['A', 'Priority A'], ['B', 'Priority B'], ['Inbound', 'Inbound']].map(([k, l]) => `<button class="chip ${p === k ? 'on' : ''}" data-act="pipePri" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="board" data-tour="board">${STAGES.map((s) => { const ds = deals.filter((d) => d.stage === s).sort((x, y) => priRank((acc(x.account_id) || {}).priority) - priRank((acc(y.account_id) || {}).priority) || (x.next_step_date || '9').localeCompare(y.next_step_date || '9'));
         const v = ds.reduce((t, d) => t + (+d.value || 0), 0);
         return `<section class="col" data-stage="${s}"><div class="col-h ${stCls(s)}" style="border:0;border-bottom:1px solid var(--line);border-radius:0"><span class="dot"></span><b style="color:var(--text)">${s}</b><span class="n">${ds.length}${v ? ' · ' + money(v) : ''}</span></div>
           <div class="col-b">${ds.map((d) => { const a = acc(d.account_id) || {};
@@ -192,7 +192,7 @@
       stage: (a, b) => STAGES.indexOf((dealFor(a.id) || {}).stage) - STAGES.indexOf((dealFor(b.id) || {}).stage) };
     list = list.sort(sorters[f.sort] || sorters.priority);
     const types = [...new Set(S.accounts.map((a) => a.type).filter(Boolean))].sort();
-    return top('Accounts', `${S.accounts.length} companies`, `<button class="btn ghost hide-m" data-act="exportAccounts">${ic('dl')}CSV</button><button class="btn" data-act="newAccount">${ic('plus')}Account</button>`) +
+    return top('Accounts', `${S.accounts.length} companies`, `<button class="btn ghost hide-m" data-act="exportAccounts">${ic('dl')}CSV</button><button class="btn" data-act="newAccount" data-tour="new-account">${ic('plus')}Account</button>`) +
       `<div class="filters">${[['all', 'All'], ['A', 'Priority A'], ['B', 'Priority B'], ['Inbound', 'Inbound']].map(([k, l]) => `<button class="chip ${f.pri === k ? 'on' : ''}" data-act="fPri" data-v="${k}">${l}</button>`).join('')}
         <select class="chip" data-act="fType" aria-label="Type"><option value="all">All types</option>${types.map((t) => `<option ${f.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
       <div class="table-wrap"><table class="table"><thead><tr>${[['name', 'Company'], ['priority', 'Pri'], ['stand', 'Stand'], ['stage', 'Stage'], ['next', 'Next step']].map(([k, l]) => `<th data-act="sort" data-v="${k}">${l}${f.sort === k ? ' ↓' : ''}</th>`).join('')}<th class="hide-m">Type</th></tr></thead>
@@ -214,8 +214,8 @@
       <div class="hero"><h2>${esc(a.name)}</h2><div class="meta">${a.priority ? `<span class="pill A" style="${a.priority === 'A' ? '' : 'background:rgba(227,255,100,.15);color:#E3FF64'}">Priority ${a.priority}</span>` : ''}
         ${a.type ? `<span class="pill">${esc(a.type)}</span>` : ''}${a.stand ? `<span class="pill">EHS stand ${esc(a.stand)}</span>` : ''}${a.country ? `<span class="pill">${esc(a.country)}</span>` : ''}${a.flag ? '<span class="pill flag">⚑ Check first</span>' : ''}
         ${web ? `<a class="pill" href="${esc(web)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(a.website)} ↗</a>` : ''}</div>
-        <div class="acts"><button class="btn sm" data-act="email" data-acc="${a.id}">${ic('mail')}Email</button>
-          ${['call', 'hello', 'meeting', 'note'].map((k) => `<button class="btn ghost sm" data-act="log" data-kind="${k}" data-acc="${a.id}">Log ${KINDS[k].toLowerCase()}</button>`).join('')}
+        <div class="acts"><button class="btn sm" data-act="email" data-tour="email" data-acc="${a.id}">${ic('mail')}Email</button>
+          ${['call', 'hello', 'meeting', 'note'].map((k) => `<button class="btn ghost sm" data-act="log" ${k === 'call' ? 'data-tour="log"' : ''} data-kind="${k}" data-acc="${a.id}">Log ${KINDS[k].toLowerCase()}</button>`).join('')}
           <button class="btn ghost sm" data-act="newTask" data-acc="${a.id}">${ic('plus')}Task</button><button class="btn ghost sm" data-act="editAccount" data-id="${a.id}">${ic('edit')}Edit</button></div></div>
       <div class="grid g3"><div class="grid" style="align-content:start">
         <div class="card"><h3>Deals<span class="grow"></span><button class="btn ghost sm" data-act="newDeal" data-acc="${a.id}">${ic('plus')}Deal</button></h3>
@@ -240,7 +240,7 @@
 
   function vContacts() {
     const list = S.contacts.slice().sort((x, y) => ((acc(x.account_id) || {}).name || '').localeCompare((acc(y.account_id) || {}).name || '') || x.name.localeCompare(y.name));
-    return top('Contacts', `${S.contacts.length} people`, `<button class="btn ghost hide-m" data-act="exportContacts">${ic('dl')}CSV</button><button class="btn" data-act="newContact">${ic('plus')}Person</button>`) +
+    return top('Contacts', `${S.contacts.length} people`, `<button class="btn ghost hide-m" data-act="exportContacts">${ic('dl')}CSV</button><button class="btn" data-act="newContact" data-tour="new-contact">${ic('plus')}Person</button>`) +
       `<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Company</th><th class="hide-m">Title</th><th>Reach</th></tr></thead><tbody>${list.map((c) => { const a = acc(c.account_id) || {};
         return `<tr><td><button class="link" style="text-decoration:none;color:var(--text);font-weight:600" data-act="editContact" data-id="${c.id}">${esc(c.name)}</button></td><td><a href="#account/${a.id}">${esc(a.name || '')}</a></td><td class="hide-m small muted">${esc(c.title || '')}</td>
           <td style="white-space:nowrap">${c.email ? `<button class="icon-btn" style="display:inline-grid" data-act="email" data-acc="${a.id}" data-contact="${c.id}" aria-label="Email">${ic('mail')}</button> ` : ''}${c.phone ? `<a class="icon-btn" style="display:inline-grid" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}" aria-label="Call">${ic('phone')}</a> ` : ''}${c.linkedin ? `<a class="icon-btn" style="display:inline-grid" href="${esc(c.linkedin)}" target="_blank" rel="noopener" aria-label="LinkedIn">${ic('link')}</a>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
@@ -252,8 +252,8 @@
     const list = sets[f].slice().sort((a, b) => f === 'done' ? (b.done_at || '').localeCompare(a.done_at || '') : (a.due || '9').localeCompare(b.due || '9'));
     const groups = {}; list.forEach((x) => { const k = f === 'done' ? 'Done' : !x.due ? 'No date' : x.due < t ? 'Overdue' : x.due === t ? 'Today' : x.due <= addDays(t, 7) ? 'This week' : x.due.slice(0, 7); (groups[k] = groups[k] || []).push(x); });
     const label = (k) => /^\d{4}-\d{2}$/.test(k) ? new Date(k + '-01T12:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : k;
-    return top('Tasks', `${openTasks().length} open · ${overdue().length} overdue`, `<button class="btn ghost hide-m" data-act="exportTasks">${ic('dl')}CSV</button><button class="btn" data-act="newTask">${ic('plus')}Task</button>`) +
-      `<div class="filters">${[['open', 'All open'], ['overdue', `Overdue (${sets.overdue.length})`], ['today', 'Today'], ['week', 'Next 7 days'], ['mine', 'Mine'], ['done', 'Done']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="fTask" data-v="${k}">${l}</button>`).join('')}</div>
+    return top('Tasks', `${openTasks().length} open · ${overdue().length} overdue`, `<button class="btn ghost hide-m" data-act="exportTasks">${ic('dl')}CSV</button><button class="btn" data-act="newTask" data-tour="new-task">${ic('plus')}Task</button>`) +
+      `<div class="filters" data-tour="task-filters">${[['open', 'All open'], ['overdue', `Overdue (${sets.overdue.length})`], ['today', 'Today'], ['week', 'Next 7 days'], ['mine', 'Mine'], ['done', 'Done']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="fTask" data-v="${k}">${l}</button>`).join('')}</div>
       ${Object.keys(groups).map((k) => `<div class="card" style="margin-bottom:14px"><h3>${label(k)}<span class="grow"></span><span class="count">${groups[k].length}</span></h3><div class="rows">${groups[k].map((x) => taskRow(x)).join('')}</div></div>`).join('') || '<div class="card"><div class="empty">Nothing here.</div></div>'}`;
   }
 
@@ -287,12 +287,12 @@
         <div class="card"><h3>Go to</h3><div class="rows"><div class="row click" data-go="contacts">${ic('con').replace('<svg', '<svg width="18" height="18"')}<div class="grow t">Contacts</div></div><div class="row click" data-go="reports">${ic('rep').replace('<svg', '<svg width="18" height="18"')}<div class="grow t">Reports</div></div></div></div>
         <div class="card"><h3>Import and export</h3><p class="small muted" style="margin-top:0">CSV files open in Excel. To import, use the template's columns; one row per company. A company that already exists by name gets the new person and deal added to it.</p>
           <div class="quick"><button class="btn ghost sm" data-act="exportAccounts">${ic('dl')}Accounts</button><button class="btn ghost sm" data-act="exportContacts">${ic('dl')}Contacts</button><button class="btn ghost sm" data-act="exportTasks">${ic('dl')}Tasks</button><button class="btn ghost sm" data-act="exportActivities">${ic('dl')}Activity</button></div>
-          <div class="quick" style="margin-top:10px"><button class="btn sm" data-act="importCsv">${ic('ul')}Import CSV</button><button class="btn ghost sm" data-act="csvTemplate">Get the import template</button></div>
+          <div class="quick" style="margin-top:10px"><button class="btn sm" data-act="importCsv" data-tour="import">${ic('ul')}Import CSV</button><button class="btn ghost sm" data-act="csvTemplate">Get the import template</button></div>
           <input type="file" id="csvfile" accept=".csv,text/csv" hidden></div></div>
-      <div class="card" style="margin-bottom:16px"><h3>Email templates<span class="grow"></span><button class="btn ghost sm" data-act="editTemplate">${ic('plus')}Template</button></h3>
+      <div class="card" data-tour="templates" style="margin-bottom:16px"><h3>Email templates<span class="grow"></span><button class="btn ghost sm" data-act="editTemplate">${ic('plus')}Template</button></h3>
         <p class="small muted" style="margin-top:0">Use {first_name}, {company} and {stand}; they fill in when you email someone from an account. Emails open in Outlook (or your default mail app) ready to send.</p>
         <div class="rows">${S.templates.map((t) => `<div class="row click" data-act="editTemplate" data-id="${t.id}"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">${esc(t.subject || '(no subject: for LinkedIn)')}</div></div>${ic('edit').replace('<svg', '<svg width="16" height="16"')}</div>`).join('') || '<div class="empty">No templates.</div>'}</div></div>
-      <div class="grid g2 stack"><div class="card"><h3>Team<span class="grow"></span>${admin ? `<button class="btn ghost sm" data-act="addMember">${ic('plus')}Person</button>` : ''}</h3>
+      <div class="grid g2 stack"><div class="card" data-tour="add-member"><h3>Team<span class="grow"></span>${admin ? `<button class="btn ghost sm" data-act="addMember">${ic('plus')}Person</button>` : ''}</h3>
         <div class="rows">${S.members.map((m) => `<div class="row"><div class="grow"><div class="t">${esc(m.name || m.email)}</div><div class="s">${esc(m.email)} · ${m.role}</div></div>${admin && m.email !== S.me.email.toLowerCase() ? `<button class="btn danger sm" data-act="removeMember" data-email="${esc(m.email)}">Remove</button>` : ''}</div>`).join('')}</div>
         <p class="small muted">Anyone added here creates their own login on the sign-in page with that email address.</p></div>
       <div class="card"><h3>This device</h3><div class="field"><label>View</label>${themeToggle()}</div>
@@ -488,6 +488,7 @@
       case 'fTask': S.filt.task = D.v; return render();
       case 'sort': S.filt.sort = D.v; return render();
       case 'print': return window.print();
+      case 'help': return window.CCHELP && window.CCHELP.toggle();
       case 'copyMail': { const f = document.getElementById('mf'); try { await navigator.clipboard.writeText((f.subject.value ? f.subject.value + '\n\n' : '') + f.body.value); toast('Copied'); } catch (err) { toast('Could not copy on this device'); } return; }
       case 'exportAccounts': return download(`combustion-accounts-${stamp()}.csv`, [['company', 'priority', 'type', 'stand', 'country', 'website', 'stage', 'next_step', 'next_step_date', 'value', 'main_contact', 'contact_title', 'contact_email', 'contact_phone', 'contact_linkedin', 'why', 'flag', 'notes', 'tags']]
         .concat(S.accounts.map((x) => { const d = dealFor(x.id) || {}, c = S.contacts.find((y) => y.account_id === x.id) || {}; return [x.name, x.priority, x.type, x.stand, x.country, x.website, d.stage, d.next_step, d.next_step_date, d.value, c.name, c.title, c.email, c.phone, c.linkedin, x.why, x.flag, x.notes, x.tags]; })));
@@ -496,7 +497,7 @@
       case 'exportActivities': return download(`combustion-activity-${stamp()}.csv`, [['when', 'type', 'company', 'summary', 'notes', 'by']].concat(S.activities.map((x) => [x.happened_at, KINDS[x.kind], (acc(x.account_id) || {}).name, x.subject, x.body, x.created_by])));
       case 'csvTemplate': return download('combustion-import-template.csv', [IMPORT_COLS, ['Example Generators Ltd', 'Generator maker', 'B', 'D12', 'example.co.uk', 'UK', 'Buys small diesel engines', '', 'Jane Smith', 'Sales Director', 'jane@example.co.uk', '+44 1234 567890', 'https://www.linkedin.com/in/example', 'Prospect', 'Introduction email', '2027-01-25', '']]);
       case 'importCsv': return document.getElementById('csvfile').click();
-      case 'signOut': if (!confirm('Log out of Combustion CRM on this device?')) return; closeSheet(); await sb.auth.signOut(); S.session = null; S.member = null; location.hash = ''; renderAuth(); return;
+      case 'signOut': if (!confirm('Log out of Combustion CRM on this device?')) return; closeSheet(); if (window.CCHELP) window.CCHELP.reset(); await sb.auth.signOut(); S.session = null; S.member = null; location.hash = ''; renderAuth(); return;
       case 'resendCode': { const { error } = await sb.auth.resetPasswordForEmail(S.resetEmail, { redirectTo: location.origin + '/combustion/' }); S.authErr = error ? error.message : ''; renderAuth(); if (!error) toast('New code sent'); return; }
     }
   });
@@ -597,6 +598,7 @@
     if (ev === 'SIGNED_IN' && !had && S.authView !== 'reset') boot();
     if (ev === 'SIGNED_OUT') { S.member = null; renderAuth(); }
   });
+  window.CCAPP = { S, sb, go, toast, render };
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   boot();
 })();
