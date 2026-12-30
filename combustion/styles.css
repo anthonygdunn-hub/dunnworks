@@ -369,3 +369,18 @@ html[data-theme="light"] .tour-pulse{outline-color:var(--lime-deep)!important}
 @keyframes tour{50%{box-shadow:0 0 0 10px rgba(227,255,100,.35)}}
 @media (max-width:860px){.help{width:100vw;border-left:0}.help-h{padding-top:calc(14px + env(safe-area-inset-top))}.help-b{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
 @media print{.help,.side,.bnav,.mtop{display:none!important}}
+
+/* accounts sort and filter bar */
+.acc-tools{padding:14px;margin-bottom:14px;display:grid;gap:10px}
+.acc-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.acc-q{position:relative;flex:1;min-width:220px}
+.acc-q svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.acc-q input{width:100%;padding:10px 12px 10px 36px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);outline:none}
+.acc-q input:focus,.fsel select:focus{border-color:var(--line-hard);box-shadow:0 0 0 4px var(--accent-soft)}
+.fsel{display:grid;gap:4px;min-width:150px;flex:1}
+.fsel span{font:600 10.5px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.fsel select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);outline:none;cursor:pointer}
+.acc-foot{align-items:center}
+.acc-foot .grow{flex:1}
+.table th[data-act="sort"]:hover{color:var(--text)}
+@media (max-width:860px){.fsel{flex:1 1 calc(50% - 5px);min-width:0}.acc-row:first-child .fsel{flex-basis:100%}.fsel select{width:100%}}

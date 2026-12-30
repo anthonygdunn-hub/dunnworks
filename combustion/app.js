@@ -185,23 +185,66 @@
               <div class="mv"><select data-act="moveSel" data-id="${d.id}" aria-label="Move to stage">${STAGES.map((x) => `<option ${x === s ? 'selected' : ''}>${x}</option>`).join('')}</select></div></article>`; }).join('') || '<div class="empty small">Drop deals here</div>'}</div></section>`; }).join('')}</div>`;
   }
 
+  // accounts list view state, remembered on this device
+  const AF0 = { q: '', pri: 'all', type: 'all', stage: 'all', country: 'all', flag: false, overdue: false, nostep: false, sort: 'name', dir: 1 };
+  let AF = Object.assign({}, AF0); try { Object.assign(AF, JSON.parse(lsGet('cc-acc-view') || '{}')); } catch (e) { /* ignore */ }
+  const saveAF = () => lsSet('cc-acc-view', JSON.stringify(AF));
+  const afActive = () => ['pri', 'type', 'stage', 'country'].some((k) => AF[k] !== 'all') || AF.flag || AF.overdue || AF.nostep || AF.q.trim();
+  function accountsList() {
+    const q = AF.q.trim().toLowerCase(), t = today();
+    let list = S.accounts.filter((a) => {
+      const d = dealFor(a.id) || {};
+      if (AF.pri !== 'all' && (AF.pri === 'Inbound' ? a.priority : a.priority !== AF.pri)) return false;
+      if (AF.type !== 'all' && a.type !== AF.type) return false;
+      if (AF.stage !== 'all' && d.stage !== AF.stage) return false;
+      if (AF.country !== 'all' && (a.country || '') !== AF.country) return false;
+      if (AF.flag && !a.flag) return false;
+      if (AF.overdue && !(d.next_step_date && d.next_step_date < t && OPEN.includes(d.stage))) return false;
+      if (AF.nostep && (d.next_step || !OPEN.includes(d.stage || 'Prospect'))) return false;
+      if (q) { const people = S.contacts.filter((c) => c.account_id === a.id).map((c) => c.name + ' ' + (c.title || '')).join(' ');
+        if (![a.name, a.stand, a.country, a.type, a.website, (a.tags || []).join(' '), people, d.next_step].join(' ').toLowerCase().includes(q)) return false; }
+      return true;
+    });
+    const nm = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    const sorters = { name: nm, priority: (a, b) => priRank(a.priority) - priRank(b.priority) || nm(a, b),
+      stand: (a, b) => (a.stand || '~').localeCompare(b.stand || '~', 'en', { numeric: true }) || nm(a, b),
+      next: (a, b) => ((dealFor(a.id) || {}).next_step_date || '9').localeCompare((dealFor(b.id) || {}).next_step_date || '9') || nm(a, b),
+      stage: (a, b) => STAGES.indexOf((dealFor(a.id) || {}).stage) - STAGES.indexOf((dealFor(b.id) || {}).stage) || nm(a, b),
+      type: (a, b) => (a.type || '~').localeCompare(b.type || '~') || nm(a, b),
+      added: (a, b) => (b.created_at || '').localeCompare(a.created_at || '') };
+    const fn = sorters[AF.sort] || nm;
+    return list.sort((a, b) => fn(a, b) * (AF.dir || 1));
+  }
+  function accountRows(list) {
+    return list.map((a) => { const d = dealFor(a.id) || {};
+      return `<tr class="click" data-go="account/${a.id}"><td><div class="nm">${esc(a.name)} ${a.flag ? '<span class="pill flag">⚑</span>' : ''}</div><div class="small muted">${esc(a.country || '')}</div></td>
+        <td>${a.priority ? `<span class="pill ${a.priority}">${a.priority}</span>` : '<span class="pill">In</span>'}</td><td class="mono small">${esc(a.stand || '–')}</td>
+        <td>${d.stage ? `<span class="${stCls(d.stage)}">${d.stage}</span>` : ''}</td>
+        <td><div class="small">${esc(d.next_step || '')}</div>${d.next_step_date ? `<span class="due ${dueCls(d.next_step_date)}">${dueTxt(d.next_step_date)}</span>` : ''}</td><td class="hide-m small muted">${esc(a.type || '')}</td></tr>`; }).join('');
+  }
+  const SORTS = [['name:1', 'Name A–Z'], ['name:-1', 'Name Z–A'], ['priority:1', 'Priority (A first)'], ['stage:1', 'Pipeline stage'], ['next:1', 'Next step date (soonest)'], ['stand:1', 'Show stand'], ['type:1', 'Type'], ['added:1', 'Newest first']];
   function vAccounts() {
-    const f = S.filt; let list = S.accounts.filter((a) => (f.pri === 'all' || (f.pri === 'Inbound' ? !a.priority : a.priority === f.pri)) && (f.type === 'all' || a.type === f.type));
-    const sorters = { name: (a, b) => a.name.localeCompare(b.name), priority: (a, b) => priRank(a.priority) - priRank(b.priority) || a.name.localeCompare(b.name),
-      stand: (a, b) => (a.stand || 'ZZ').localeCompare(b.stand || 'ZZ', 'en', { numeric: true }), next: (a, b) => ((dealFor(a.id) || {}).next_step_date || '9').localeCompare((dealFor(b.id) || {}).next_step_date || '9'),
-      stage: (a, b) => STAGES.indexOf((dealFor(a.id) || {}).stage) - STAGES.indexOf((dealFor(b.id) || {}).stage) };
-    list = list.sort(sorters[f.sort] || sorters.priority);
-    const types = [...new Set(S.accounts.map((a) => a.type).filter(Boolean))].sort();
+    const list = accountsList(), uniq = (f) => [...new Set(S.accounts.map(f).filter(Boolean))].sort();
+    const sel = (act, label, val, opts) => `<label class="fsel"><span>${label}</span><select data-act="${act}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    const tog = (k, l) => `<button class="chip ${AF[k] ? 'on' : ''}" data-act="aTog" data-v="${k}">${l}</button>`;
+    const sortKey = AF.sort + ':' + (AF.dir || 1);
+    const arrow = (k) => AF.sort === k ? (AF.dir === -1 ? ' ↑' : ' ↓') : '';
     return top('Accounts', `${S.accounts.length} companies`, `<button class="btn ghost hide-m" data-act="exportAccounts">${ic('dl')}CSV</button><button class="btn" data-act="newAccount" data-tour="new-account">${ic('plus')}Account</button>`) +
-      `<div class="filters">${[['all', 'All'], ['A', 'Priority A'], ['B', 'Priority B'], ['Inbound', 'Inbound']].map(([k, l]) => `<button class="chip ${f.pri === k ? 'on' : ''}" data-act="fPri" data-v="${k}">${l}</button>`).join('')}
-        <select class="chip" data-act="fType" aria-label="Type"><option value="all">All types</option>${types.map((t) => `<option ${f.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-      <div class="table-wrap"><table class="table"><thead><tr>${[['name', 'Company'], ['priority', 'Pri'], ['stand', 'Stand'], ['stage', 'Stage'], ['next', 'Next step']].map(([k, l]) => `<th data-act="sort" data-v="${k}">${l}${f.sort === k ? ' ↓' : ''}</th>`).join('')}<th class="hide-m">Type</th></tr></thead>
-      <tbody>${list.map((a) => { const d = dealFor(a.id) || {};
-        return `<tr class="click" data-go="account/${a.id}"><td><div class="nm">${esc(a.name)} ${a.flag ? '<span class="pill flag">⚑</span>' : ''}</div><div class="small muted">${esc(a.country || '')}</div></td>
-          <td>${a.priority ? `<span class="pill ${a.priority}">${a.priority}</span>` : '<span class="pill">In</span>'}</td><td class="mono small">${esc(a.stand || '–')}</td>
-          <td>${d.stage ? `<span class="${stCls(d.stage)}">${d.stage}</span>` : ''}</td>
-          <td><div class="small">${esc(d.next_step || '')}</div>${d.next_step_date ? `<span class="due ${dueCls(d.next_step_date)}">${dueTxt(d.next_step_date)}</span>` : ''}</td><td class="hide-m small muted">${esc(a.type || '')}</td></tr>`; }).join('')}</tbody></table>
-      ${list.length ? '' : '<div class="empty">No accounts match.</div>'}</div>`;
+      `<div class="acc-tools card" data-tour="account-filters">
+        <div class="acc-row"><div class="acc-q">${ic('search')}<input id="aq" type="search" placeholder="Filter by company, person, stand, country…" value="${esc(AF.q)}" autocomplete="off"></div>
+          ${sel('aSort', 'Sort by', SORTS.some(([v]) => v === sortKey) ? sortKey : 'name:1', SORTS)}</div>
+        <div class="acc-row">
+          ${sel('aPri', 'Priority', AF.pri, [['all', 'All'], ['A', 'Priority A'], ['B', 'Priority B'], ['C', 'Priority C'], ['Inbound', 'Inbound']])}
+          ${sel('aType', 'Type', AF.type, [['all', 'All types']].concat(uniq((a) => a.type).map((x) => [x, x])))}
+          ${sel('aStage', 'Stage', AF.stage, [['all', 'All stages']].concat(STAGES.map((x) => [x, x])))}
+          ${sel('aCountry', 'Country', AF.country, [['all', 'All countries']].concat(uniq((a) => a.country).map((x) => [x, x])))}
+        </div>
+        <div class="acc-row acc-foot">${tog('flag', '⚑ Check first')}${tog('overdue', 'Overdue next step')}${tog('nostep', 'No next step')}
+          <span class="grow"></span><span class="small muted" id="acount">Showing ${list.length} of ${S.accounts.length}</span>${afActive() ? '<button class="link small" data-act="aClear">Clear filters</button>' : ''}</div>
+      </div>
+      <div class="table-wrap"><table class="table"><thead><tr>${[['name', 'Company'], ['priority', 'Pri'], ['stand', 'Stand'], ['stage', 'Stage'], ['next', 'Next step']].map(([k, l]) => `<th data-act="sort" data-v="${k}" title="Sort by ${l}">${l}${arrow(k)}</th>`).join('')}<th class="hide-m" data-act="sort" data-v="type">Type${arrow('type')}</th></tr></thead>
+      <tbody id="abody">${accountRows(list)}</tbody></table>
+      <div class="empty" id="aempty" ${list.length ? 'hidden' : ''}>No accounts match these filters.</div></div>`;
   }
 
   function vAccount() {
@@ -485,8 +528,10 @@
       case 'deleteTemplate': if (confirm('Delete this template?') && await remove('cc_templates', S.cur)) { closeSheet(); render(); } return;
       case 'pipePri': S.filt.pipePri = D.v; return render();
       case 'fPri': S.filt.pri = D.v; return render();
+      case 'aTog': AF[D.v] = !AF[D.v]; saveAF(); return render();
+      case 'aClear': AF = Object.assign({}, AF0, { sort: AF.sort, dir: AF.dir }); saveAF(); return render();
       case 'fTask': S.filt.task = D.v; return render();
-      case 'sort': S.filt.sort = D.v; return render();
+      case 'sort': if (AF.sort === D.v) AF.dir = -(AF.dir || 1); else { AF.sort = D.v; AF.dir = 1; } saveAF(); return render();
       case 'print': return window.print();
       case 'help': return window.CCHELP && window.CCHELP.toggle();
       case 'copyMail': { const f = document.getElementById('mf'); try { await navigator.clipboard.writeText((f.subject.value ? f.subject.value + '\n\n' : '') + f.body.value); toast('Copied'); } catch (err) { toast('Could not copy on this device'); } return; }
@@ -505,6 +550,9 @@
     const t = e.target;
     if (t.dataset.act === 'moveSel') return moveDeal(t.dataset.id, t.value);
     if (t.dataset.act === 'fType') { S.filt.type = t.value; return render(); }
+    if (t.dataset.act === 'aSort') { const [k, d] = t.value.split(':'); AF.sort = k; AF.dir = Number(d) || 1; saveAF(); return render(); }
+    const amap = { aPri: 'pri', aType: 'type', aStage: 'stage', aCountry: 'country' };
+    if (amap[t.dataset.act]) { AF[amap[t.dataset.act]] = t.value; saveAF(); return render(); }
     if (t.id === 'csvfile' && t.files[0]) { toast('Importing…'); await importCsv(t.files[0]); t.value = ''; return; }
     const mf = t.closest('#mf');
     if (mf && (t.name === 'tpl' || t.name === 'contact')) {
@@ -514,7 +562,11 @@
     }
     const sf = t.closest('#sf'); if (sf && t.name === 'account_id' && sf.deal_id) { /* deals list depends on company; reopen simplest */ }
   });
-  document.addEventListener('input', (e) => { if (e.target.id === 'q') search(e.target.value); });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'q') search(e.target.value);
+    if (e.target.id === 'aq') { AF.q = e.target.value; saveAF(); const list = accountsList(); const b = document.getElementById('abody'); if (b) b.innerHTML = accountRows(list);
+      const c = document.getElementById('acount'); if (c) c.textContent = `Showing ${list.length} of ${S.accounts.length}`; const em = document.getElementById('aempty'); if (em) em.hidden = !!list.length; }
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$sheet.hidden) closeSheet(); if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { const q = document.getElementById('q'); if (q) { e.preventDefault(); q.focus(); } } });
   document.addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
