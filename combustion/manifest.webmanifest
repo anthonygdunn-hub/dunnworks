@@ -1,0 +1,15 @@
+{
+  "name": "Combustion CRM",
+  "short_name": "Combustion",
+  "description": "Combustion Consulting's pipeline, accounts, contacts and follow-ups.",
+  "start_url": "/combustion/",
+  "scope": "/combustion/",
+  "display": "standalone",
+  "background_color": "#070907",
+  "theme_color": "#070907",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
