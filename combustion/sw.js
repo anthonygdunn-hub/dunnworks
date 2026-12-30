@@ -1,6 +1,6 @@
 /* Combustion CRM offline shell. App files are fetched fresh when online and fall back to the
  * saved copy offline. CRM data always comes live from Supabase and is never cached. Bump VERSION each release. */
-const VERSION = 'cc-v1';
+const VERSION = 'cc-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo.webp'];
 self.addEventListener('install', (e) => {

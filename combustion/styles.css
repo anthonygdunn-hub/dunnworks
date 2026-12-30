@@ -55,6 +55,11 @@ h1,h2,h3,h4{font-family:var(--f-display);margin:0;letter-spacing:-.01em}
 .side-foot{margin-top:auto;position:relative;display:grid;gap:10px}
 .who{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(241,243,233,.05);font-size:13px}
 .who .av{width:32px;height:32px;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center;font:700 13px var(--f-display);flex:none}
+.signout{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(241,243,233,.14);background:none;color:#d9dccf;padding:9px 12px;border-radius:10px;cursor:pointer;font-weight:500;transition:background .2s,color .2s,border-color .2s}
+.signout svg{width:16px;height:16px}
+.signout:hover{background:rgba(255,107,94,.12);border-color:rgba(255,107,94,.5);color:#ff8a7f}
+.mout{border:1px solid rgba(241,243,233,.14);background:none;color:#d9dccf;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none}
+.mout svg{width:17px;height:17px}
 .who b{display:block;font-weight:600;color:#fff}
 .who small{color:#959b8d;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
 

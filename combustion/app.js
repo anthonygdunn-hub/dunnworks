@@ -111,8 +111,9 @@
       <aside class="side"><a class="brand" href="#home"><img src="icons/logo.webp" alt="Combustion Consulting"><span>CRM</span></a>
         <nav class="nav">${NAV.map(([k, l, i]) => `<button data-go="${k}" class="${v === k ? 'on' : ''}">${ic(i)}${l}${badge(k)}</button>`).join('')}</nav>
         <div class="side-foot">${themeToggle()}
-          <div class="who"><div class="av">${esc(myName().slice(0, 1).toUpperCase())}</div><div><b>${esc(myName())}</b><small>${esc(S.me.email)}</small></div></div></div></aside>
-      <header class="mtop"><img src="icons/logo.webp" alt="Combustion Consulting"><div class="grow"></div>${themeToggle()}</header>
+          <div class="who"><div class="av">${esc(myName().slice(0, 1).toUpperCase())}</div><div style="min-width:0;flex:1"><b>${esc(myName())}</b><small>${esc(S.me.email)}</small></div></div>
+          <button class="signout" data-act="signOut">${ic('out')}Log out</button></div></aside>
+      <header class="mtop"><img src="icons/logo.webp" alt="Combustion Consulting"><div class="grow"></div>${themeToggle()}<button class="mout" data-act="signOut" aria-label="Log out">${ic('out')}</button></header>
       <main class="main">${inner}</main>
       <nav class="bnav">${BNAV.map(([k, l, i]) => `<button data-go="${k}" class="${v === k || (k === 'more' && ['contacts', 'reports'].includes(v)) ? 'on' : ''}">${ic(i)}${l}${badge(k)}</button>`).join('')}</nav></div>`;
   }
@@ -296,7 +297,7 @@
         <p class="small muted">Anyone added here creates their own login on the sign-in page with that email address.</p></div>
       <div class="card"><h3>This device</h3><div class="field"><label>View</label>${themeToggle()}</div>
         <p class="small muted">On a phone: open this page in Safari (iPhone) or Chrome (Android), then Share → Add to Home Screen, or ⋮ → Install app.</p>
-        <button class="btn ghost" data-act="signOut">${ic('out')}Sign out</button></div></div>`;
+        <button class="btn ghost" data-act="signOut">${ic('out')}Log out</button></div></div>`;
   }
 
   // ------------------------------------------------------------------ search
@@ -495,7 +496,7 @@
       case 'exportActivities': return download(`combustion-activity-${stamp()}.csv`, [['when', 'type', 'company', 'summary', 'notes', 'by']].concat(S.activities.map((x) => [x.happened_at, KINDS[x.kind], (acc(x.account_id) || {}).name, x.subject, x.body, x.created_by])));
       case 'csvTemplate': return download('combustion-import-template.csv', [IMPORT_COLS, ['Example Generators Ltd', 'Generator maker', 'B', 'D12', 'example.co.uk', 'UK', 'Buys small diesel engines', '', 'Jane Smith', 'Sales Director', 'jane@example.co.uk', '+44 1234 567890', 'https://www.linkedin.com/in/example', 'Prospect', 'Introduction email', '2027-01-25', '']]);
       case 'importCsv': return document.getElementById('csvfile').click();
-      case 'signOut': await sb.auth.signOut(); S.session = null; S.member = null; location.hash = ''; renderAuth(); return;
+      case 'signOut': if (!confirm('Log out of Combustion CRM on this device?')) return; closeSheet(); await sb.auth.signOut(); S.session = null; S.member = null; location.hash = ''; renderAuth(); return;
       case 'resendCode': { const { error } = await sb.auth.resetPasswordForEmail(S.resetEmail, { redirectTo: location.origin + '/combustion/' }); S.authErr = error ? error.message : ''; renderAuth(); if (!error) toast('New code sent'); return; }
     }
   });
