@@ -307,6 +307,7 @@
   }
 
   function cashPay(j, b, bill, tip) {
+    if (C.level !== 2) return cashEasy(j, b, bill, tip);
     const amt = bill + tip; const note = [5, 10, 20, 50].find((n) => n > amt) || 50; const change = note - amt;
     const opts = shuffle([...new Set([change, change + 1, Math.max(0, change - 1), change + 2])]).slice(0, 3); if (!opts.includes(change)) opts[0] = change;
     const o = document.createElement('div'); o.className = 'full light'; o.style.setProperty('--jc', j.jc);
@@ -318,6 +319,20 @@
     o.querySelector('#co').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return;
       if (+c.dataset.c === change) { sfx.coin(); c.classList.add('on'); speak(change ? `Yes! ${change} pounds change. Ka-ching!` : 'Exactly right, no change! Ka-ching!'); setTimeout(() => { o.remove(); finishPay(j, b, bill, tip, 'Cash', note); }, 1800); }
       else { sfx.oops(); c.classList.add('shake'); setTimeout(() => c.classList.remove('shake'), 500); o.querySelector('#ch').textContent = `Hint: ${note} take away ${amt}`; speak(`Not quite. What is ${note} take away ${amt}?`); } };
+    o.querySelector('.fclose').onclick = () => o.remove();
+  }
+
+  // easier cash for younger ones: the customer pays the exact money, tap it into the till
+  function cashEasy(j, b, bill, tip) {
+    const amt = bill + tip; let left = amt;
+    const coins = []; [5, 2, 1].forEach((c) => { while (left >= c) { coins.push(c); left -= c; } });
+    const o = document.createElement('div'); o.className = 'full light'; o.style.setProperty('--jc', j.jc);
+    o.innerHTML = `<button class="fclose">✖</button><div class="fbody"><div class="cashbox"><h2>${esc(b.name)} pays £${amt}</h2><p>Tap the money to put it in the till!</p>
+      <div class="chips center" id="cm">${coins.map((c, k) => `<button class="chip big2" data-k="${k}"><span>${c === 5 ? '💷' : '🪙'}</span>£${c}</button>`).join('')}</div><div class="cnote" id="tl">🧾<b>£0</b></div></div></div>`;
+    document.body.appendChild(o); let got = 0;
+    speak(`${b.name} gives you ${amt} pounds. Tap the money to put it in the till!`);
+    o.querySelector('#cm').onclick = (e) => { const c = e.target.closest('.chip'); if (!c || c.disabled) return; sfx.coin(); c.disabled = true; c.style.visibility = 'hidden'; got += coins[+c.dataset.k]; o.querySelector('#tl b').textContent = '£' + got;
+      if (got === amt) { speak('Ka-ching! All paid!'); setTimeout(() => { o.remove(); finishPay(j, b, bill, tip, 'Cash', 0); }, 1500); } };
     o.querySelector('.fclose').onclick = () => o.remove();
   }
 
