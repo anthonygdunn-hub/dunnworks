@@ -10,6 +10,13 @@ const VOICES: Record<string, string[]> = {
   female: ["en-GB-Chirp3-HD-Aoede", "en-GB-Neural2-A"],
   male: ["en-GB-Chirp3-HD-Charon", "en-GB-Neural2-B"],
 };
+let cachedKey = "";
+async function vaultKey() {
+  if (cachedKey) return cachedKey;
+  const { data } = await db.rpc("jt_tts_key");
+  cachedKey = (data as string) || "";
+  return cachedKey;
+}
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const hits = new Map<string, { n: number; t: number }>();
 
@@ -48,7 +55,7 @@ Deno.serve(async (req) => {
   r.n++; hits.set(ip, r);
   if (r.n > 120) return new Response(JSON.stringify({ error: "Slow down" }), { status: 429, headers: h });
 
-  const key = Deno.env.get("GOOGLE_TTS_KEY");
+  const key = Deno.env.get("GOOGLE_TTS_KEY") || await vaultKey();
   if (!key) return new Response(JSON.stringify({ error: "Voice service not set up" }), { status: 503, headers: h });
   let audio: string | null = null, lastErr = "";
   for (const name of VOICES[voice]) {
